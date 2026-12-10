@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src data:; style-src 'self'; script-src 'self'">
+  <title>가사</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="head">
+    <div class="info">
+      <div id="trackTitle" class="ttitle">재생 중인 곡 없음</div>
+      <div id="trackArtist" class="tartist"></div>
+    </div>
+    <button id="closeBtn" class="x" title="가사 닫기 (Ctrl+L)">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M19 6.4 17.6 5 12 10.6 6.4 5 5 6.4 10.6 12 5 17.6 6.4 19 12 13.4 17.6 19 19 17.6 13.4 12z"/></svg>
+    </button>
+  </header>
+  <div class="sub">
+    <span id="lyricsSource"></span>
+    <span class="offset">
+      싱크
+      <button id="offMinus" class="mini" title="가사를 0.5초 빠르게">−</button>
+      <span id="offVal">0.0s</span>
+      <button id="offPlus" class="mini" title="가사를 0.5초 늦게">+</button>
+    </span>
+  </div>
+  <div id="lyrics" class="lyrics"><p class="empty">곡을 재생하면 가사가 표시됩니다.</p></div>
+  <script src="renderer.js"></script>
+</body>
+</html>
