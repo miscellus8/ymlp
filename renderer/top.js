@@ -142,3 +142,10 @@ $('backdrop').addEventListener('click', () => setOpen(null));
 $('subpop').addEventListener('click', (e) => e.stopPropagation());
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && open) setOpen(null); });
 window.addEventListener('resize', () => { if (open) render(); });
+
+// 우측 최상단 로딩 표시: 싱크 가사를 불러오는 동안(자동 재시도 포함) 돌아갑니다.
+if (window.topApi.onLoading) window.topApi.onLoading((on) => { $('spin').hidden = !on; });
+
+// 로그인 화면일 때만 보이는 "브라우저로 로그인" 버튼 (구글이 앱 안 로그인을 막는 경우 대비)
+$('loginBtn').addEventListener('click', () => window.topApi.browserLogin());
+if (window.topApi.onLoginHint) window.topApi.onLoginHint((on) => { $('loginBtn').hidden = !on; });
