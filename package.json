@@ -5,7 +5,8 @@
   "main": "main.js",
   "scripts": {
     "start": "electron .",
-    "dist": "electron-builder --win --publish never"
+    "dist": "electron-builder --win --publish never",
+    "dist:safe": "electron-builder --win --publish never -c.nsis.include=build/safe.nsh -c.nsis.createDesktopShortcut=true -c.nsis.createStartMenuShortcut=true"
   },
   "devDependencies": {
     "electron": "^33.2.0",
@@ -37,8 +38,8 @@
       "oneClick": false,
       "perMachine": false,
       "allowToChangeInstallationDirectory": true,
-      "createDesktopShortcut": true,
-      "createStartMenuShortcut": true,
+      "createDesktopShortcut": false,
+      "createStartMenuShortcut": false,
       "shortcutName": "YTM Lyrics Player",
       "uninstallDisplayName": "YTM Lyrics Player",
       "runAfterFinish": true,
@@ -48,7 +49,8 @@
       "installerIcon": "assets/icon.ico",
       "uninstallerIcon": "assets/icon.ico",
       "installerHeaderIcon": "assets/icon.ico",
-      "include": "build/installer.nsh"
+      "include": "build/installer.nsh",
+      "warningsAsErrors": false
     },
     "afterPack": "./scripts/after-pack.js"
   },
