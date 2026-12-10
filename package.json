@@ -1,0 +1,57 @@
+{
+  "name": "ytm-lyrics-player",
+  "version": "1.0.0",
+  "description": "싱크 가사를 지원하는 PC용 유튜브 뮤직 플레이어",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win --publish never"
+  },
+  "devDependencies": {
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8",
+    "rcedit": "^4.0.1"
+  },
+  "build": {
+    "appId": "com.example.ytmlyrics",
+    "productName": "YTM Lyrics Player",
+    "files": [
+      "main.js",
+      "preload.js",
+      "preload-top.js",
+      "src/**/*",
+      "renderer/**/*",
+      "assets/**/*"
+    ],
+    "directories": {
+      "output": "dist"
+    },
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "icon": "assets/icon.ico",
+      "signAndEditExecutable": false
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "YTM Lyrics Player",
+      "uninstallDisplayName": "YTM Lyrics Player",
+      "runAfterFinish": true,
+      "deleteAppDataOnUninstall": false,
+      "language": "1042",
+      "artifactName": "YTM_Lyrics_Player_Setup.${ext}",
+      "installerIcon": "assets/icon.ico",
+      "uninstallerIcon": "assets/icon.ico",
+      "installerHeaderIcon": "assets/icon.ico",
+      "include": "build/installer.nsh"
+    },
+    "afterPack": "./scripts/after-pack.js"
+  },
+  "author": "YTM Lyrics Player",
+  "license": "MIT"
+}
