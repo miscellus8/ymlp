@@ -3,7 +3,7 @@
 '' 싱크 가사를 지원하는 PC용 유튜브 뮤직 플레이어 (Eletron) ''
 
 ## 실행
-- Windows, Node.js 18 이상 필요
+- Windows 필요
 
 ## 구조
 - `main.js` — 실제 유튜브 뮤직(music.youtube.com) 화면, 로그인, 트레이, 음원 확인
