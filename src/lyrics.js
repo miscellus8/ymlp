@@ -98,14 +98,15 @@ async function lrclibCandidates(title, artist, duration) {
   const exact = new URLSearchParams({ track_name: title, artist_name: artist });
   if (duration) exact.set('duration', String(Math.round(duration)));
   let errs = 0;
-  const soft = (e) => { if (!(e && e.status === 404)) errs++; return []; }; // 404는 "없음"이지 오류가 아님
+  let lastErr = null;
+  const soft = (e) => { if (!(e && e.status === 404)) { errs++; lastErr = e; } return []; }; // 404는 "없음"이지 오류가 아님
   const lists = await Promise.all([
     getJson('https://lrclib.net/api/get?' + exact).then((x) => [x]).catch(soft),
     getJson('https://lrclib.net/api/search?' + new URLSearchParams({ track_name: title, artist_name: artist })).catch(soft),
     getJson('https://lrclib.net/api/search?' + new URLSearchParams({ q: `${artist} ${title}`.trim() })).catch(soft),
     getJson('https://lrclib.net/api/search?' + new URLSearchParams({ q: title })).catch(soft),
   ]);
-  if (errs >= 3) throw new Error('LRCLIB unreachable'); // 대부분 실패 → 호출한 쪽에서 재시도 대상으로 표시
+  if (errs >= 3) throw new Error('LRCLIB unreachable: ' + String((lastErr && (lastErr.cause && lastErr.cause.code || lastErr.message)) || lastErr)); // 대부분 실패 → 호출한 쪽에서 재시도 대상으로 표시
   const synced = [];
   const plain = [];
   const seen = new Set();
@@ -181,7 +182,12 @@ async function getLyrics({ title, artist, duration, reference }) {
   };
 
   const failed = [];
-  const run = (name, fn, empty) => fn().catch(() => { failed.push(name); return empty; });
+  const errors = {}; // 진단용: 실패 이유
+  const run = (name, fn, empty) => fn().catch((e) => {
+    failed.push(name);
+    errors[name] = String((e && (e.cause && e.cause.code || e.message)) || e);
+    return empty;
+  });
   const [lr, kg] = await Promise.all([
     run('LRCLIB', () => lrclibCandidates(t, a, duration), { synced: [], plain: [] }),
     run('Kugou', () => kugouCandidates(t, a, duration), []),
@@ -194,15 +200,19 @@ async function getLyrics({ title, artist, duration, reference }) {
   // 단계별로 기준을 낮춰가며 최대한 찾습니다 (앞 단계에서 하나라도 찾으면 거기서 멈춤)
   //  1) 유튜브 가사와 충분히 비슷  2) 어느 정도 비슷  3) 곡 길이가 거의 같고(±4초) 같은 문자권
   let ranked = [];
+  let tier = 0;
   if (ctx.ref) {
-    ranked = scored.filter((x) => x.sim >= MIN_SIMILARITY);
-    if (!ranked.length) ranked = scored.filter((x) => x.sim >= 0.2);
+    ranked = scored.filter((x) => x.sim >= MIN_SIMILARITY); tier = 1;
+    if (!ranked.length) { ranked = scored.filter((x) => x.sim >= 0.2); tier = 2; }
     if (!ranked.length) {
       ranked = scored.filter((x) => ctx.duration && x.c.duration && durOk(x, 4) &&
-        (!refKorean || hangulRatio(x.c.synced.map((l) => l.text).join('')) > 0.3));
+        (!refKorean || hangulRatio(x.c.synced.map((l) => l.text).join('')) > 0.3)); tier = 3;
     }
+    // 4) 유튜브 가사와 글자로는 안 맞아도(기준 텍스트가 어긋났거나 다른 언어 표기), 곡 길이가 거의 같으면 후보로 인정
+    //    (가사를 아예 못 불러오는 것보다 낫고, 맞지 않으면 사용자가 소스 버튼으로 바꿀 수 있음)
+    if (!ranked.length) { ranked = scored.filter((x) => ctx.duration && x.c.duration && durOk(x, 3)); tier = 4; }
   } else {
-    ranked = scored.filter((x) => durOk(x, 10));
+    ranked = scored.filter((x) => durOk(x, 10)); tier = 5;
   }
 
   // 소스별로 점수가 가장 높은 후보 하나씩
@@ -210,10 +220,21 @@ async function getLyrics({ title, artist, duration, reference }) {
   for (const x of ranked) {
     if (!options.some((o) => o.source === x.c.source)) options.push({ source: x.c.source, synced: x.c.synced, score: x.score });
   }
-  if (options.length) return { options, plain: null, plainSource: null, failed };
+  // 진단용 기록 (Ctrl+Shift+D로 만드는 파일에 들어감)
+  const debug = {
+    query: { title: t, artist: a, duration: duration || 0, refLen: refNorm.length },
+    lrclib: { synced: lr.synced.length, plain: lr.plain.length },
+    kugou: kg.length,
+    failed,
+    errors,
+    tier,
+    top: scored.slice(0, 8).map((x) => ({ source: x.c.source, sim: x.sim == null ? null : Math.round(x.sim * 100) / 100, dur: Math.round(x.c.duration || 0), lines: x.c.synced.length })),
+    chosen: options.map((o) => o.source),
+  };
+  if (options.length) return { options, plain: null, plainSource: null, failed, debug };
 
   // 싱크 가사가 없을 때: 유튜브 뮤직에 가사가 있으면 그것을 그대로 쓰도록 비워 둠
-  if (ctx.ref) return { options: [], plain: null, plainSource: null, failed };
+  if (ctx.ref) return { options: [], plain: null, plainSource: null, failed, debug };
 
   const plainPick = lr.plain
     .filter((p) => !ctx.duration || !p.duration || Math.abs(p.duration - ctx.duration) <= 10)
@@ -222,8 +243,8 @@ async function getLyrics({ title, artist, duration, reference }) {
       const ky = ctx.preferKorean && hangulRatio(y.plain) > 0.3 ? 1 : 0;
       return ky - kx;
     })[0];
-  if (plainPick) return { options: [], plain: plainPick.plain, plainSource: plainPick.source, failed };
-  return { options: [], plain: null, plainSource: null, failed };
+  if (plainPick) return { options: [], plain: plainPick.plain, plainSource: plainPick.source, failed, debug };
+  return { options: [], plain: null, plainSource: null, failed, debug };
 }
 
 /**

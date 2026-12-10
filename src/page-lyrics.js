@@ -284,7 +284,13 @@
       );
       src.appendChild(chip);
     }
-    src.appendChild(mk('ytl-btn', '새로고침', '싱크 가사를 다시 불러옵니다', () => { S.sentFor = null; send({ type: 'refreshLyrics', key: trackKey() }); }));
+    src.appendChild(mk('ytl-btn', '새로고침', '싱크 가사를 다시 불러옵니다', () => {
+      S.sentFor = null;
+      S.refreshUntil = Date.now() + 1500; // 눌렀다는 것을 바로 알 수 있도록 최소 1.5초는 "불러오는 중" 표시
+      S.refreshKey = trackKey();
+      send({ type: 'refreshLyrics', key: trackKey() });
+      tick();
+    }));
     if (d && !(d.synced && d.synced.length) && d.plain) src.append(' · ' + (d.source === YTM_SOURCE ? 'LyricFind 가사 (유튜브 뮤직 제공, 싱크 없음)' : (d.source || '') + ' 가사'));
     const off = document.createElement('span');
     S.offEl = document.createElement('span');
@@ -295,7 +301,7 @@
     box.appendChild(bar);
     if (mode === 'bar') return; // 유튜브 뮤직 가사는 그대로 두고 상단 버튼 줄만 표시
 
-    if (d && d.loading) return msg(box, '가사를 불러오는 중…');
+    if (d && d.loading) return msg(box, d.msg || '가사를 불러오는 중…');
     box.scrollTo({ top: 0, behavior: 'instant' }); // 새 가사는 항상 맨 위에서 시작
 
     if (d && d.synced && d.synced.length) {
@@ -371,7 +377,7 @@
         if (S.offEl) S.offEl.textContent = fmtOff();
       }
       let d = S.data;
-      // 곡이 바뀌었는데 이전 곡의 가사가 남아 있으면 쓰지 않음 (새 곡 가사가 도착할 때까지 유튜브 뮤직 원래 화면)
+      // 곡이 바뀌었는데 이전 곡의 가사가 남아 있으면 쓰지 않음
       if (d && d.key !== nowKey) d = null;
       // 곡 키가 같아 보여도 재생 시간 길이가 다르면 다른 곡의 가사 (자동 다음 곡 넘김 때의 어긋남 방지)
       if (d && d.dur > 0) {
@@ -411,16 +417,21 @@
         S.sendCount++;
         send({ type: 'ytmText', key: nowKey, text: S.curText });
       }
-      const hasPlain = !!(d && !(d.synced && d.synced.length) && d.plain);
-      let mode = null; // 'full' = 가사 영역 전체를 덮음, 'bar' = 상단 버튼 줄만
-      if (d && d.loading) mode = S.box ? 'full' : null;
-      else if (synced || hasPlain) mode = 'full';
-      else if (d) {
-        // 가사 없음: 유튜브 가사가 보이는데 아직 메인에 전달 중이면 기다리고(원래 화면 유지), 전달할 수 없으면 버튼 줄만
-        const waiting = ownLyrics && S.sentFor === nowKey;
-        mode = waiting ? null : ownLyrics ? 'bar' : 'full';
+      // 새로고침을 막 눌렀으면 결과가 도착해도 잠시 "불러오는 중"을 보여줌 (동작했는지 확인할 수 있게)
+      if (S.refreshUntil && Date.now() >= S.refreshUntil) { S.refreshUntil = 0; S.refD = null; }
+      if (S.refreshUntil && Date.now() < S.refreshUntil && S.refreshKey === nowKey) {
+        d = S.refD && S.refD.key === nowKey ? S.refD : (S.refD = { key: nowKey, loading: true, msg: '싱크 가사를 다시 불러오는 중…', synced: null, plain: null, sources: [], dur: 0 });
       }
-      if (!mode) { unmount(); return; }
+      // 가사 탭을 보고 있으면 항상 가사 층으로 덮습니다. 아직 정보가 없을 때는 "불러오는 중", 오래 없으면 "찾지 못함" 안내.
+      if (!d) {
+        const lost = Date.now() - S.keyAt > 8000;
+        const ph = S.phD && S.phD.key === nowKey && S.phD.lost === lost ? S.phD
+          : (S.phD = { key: nowKey, loading: !lost, lost, synced: null, plain: null, sources: [], dur: 0 });
+        d = ph;
+      }
+      const hasPlain = !!(d && !(d.synced && d.synced.length) && d.plain);
+      let mode = 'full'; // 'full' = 가사 영역 전체를 덮음, 'bar' = 상단 버튼 줄만
+      if (!d.loading && !synced && !hasPlain && ownLyrics && !S.curText && S.sentFor !== nowKey && !d.lost) mode = 'bar';
 
       const geo = geometry(root);
       if (!geo) { unmount(); return; }
@@ -449,11 +460,27 @@
   document.addEventListener('emptied', onMediaReset, true);
   document.addEventListener('loadstart', onMediaReset, true);
 
+  // 같은 내용이 다시 오면(메인이 안전장치로 주기적으로 보냄) 무시해서 화면 스크롤/선택 상태를 건드리지 않음.
+  // 내용이 같아도 가사 층이 없어야 할 때 사라져 있다면 tick이 다시 만들어 줌.
+  const sigOf = (d) => !d ? '' : [d.key, d.source, d.loading ? 1 : 0, d.dur, d.synced ? d.synced.length : -1,
+    d.plain ? d.plain.length : -1, (d.sources || []).join(',')].join('|');
   window.__ytlSetData = (d) => {
+    const sig = sigOf(d);
+    if (d && S.data && S.dataSig === sig) { tick(); return; }
     S.data = d || null;
+    S.dataSig = sig;
     S.active = -1;
     tick();
   };
+
+  // 창 크기가 바뀌어 화면이 모바일/데스크톱으로 전환되면 탭 요소가 새로 만들어지므로, 상태를 풀고 잠시 매 프레임 다시 맞춤
+  let resizeT = null;
+  window.addEventListener('resize', () => {
+    S.suspended = false;
+    burst(2500);
+    clearTimeout(resizeT);
+    resizeT = setTimeout(() => { S.suspended = false; tick(); }, 600);
+  });
 
   // 다른 탭(다음 트랙/댓글/관련 항목)을 누르면 즉시 가사 층을 걷어내고, 가사 탭을 누르면 다시 보여줌
   function onTabActivate(target) {
@@ -557,6 +584,12 @@
       lyricsSelectorHit: !!document.querySelector(LYRICS_SEL),
       ourLayerMounted: !!document.getElementById('__ytl'),
       suspended: S.suspended,
+      window: { w: window.innerWidth, h: window.innerHeight },
+      playerUiState: (() => { const l = document.querySelector('ytmusic-app-layout'); return l ? (l.getAttribute('player-ui-state') || l.getAttribute('player-ui-state_')) : null; })(),
+      playerClosed: playerClosed(),
+      onLyricsTab: onLyricsTab(),
+      rootFound: !!findRoot(),
+      geometry: (() => { const r = findRoot(); return r ? geometry(r) : null; })(),
       hasVideo: !!video(),
       domLyricsLen: (() => { const r = findRoot(); const t = r && domLyricsText(r); return t ? t.length : 0; })(),
       sentFor: S.sentFor === trackKey(),
