@@ -23,6 +23,7 @@
 - 미니 창에서 볼륨 조절을 할 수 있도록 기능 추가
 - Ctrl+Shift+D 를 통해 디버그 파일을 만들 수 있고, 좌측 상단 [정보] 탭에서 [Debug]를 누르면 디버그가 저장된 폴더가 열림
 - 영어 버전 추가(플레이어 언어만 영어, 홈/검색창 등 유튜브 뮤직 화면 자체는 계정 및 브라우저 언어 설정을 따름)
+- [설정]-[청취 시간]을 통해 플레이어로 음악을 들었는지 확인 가능
 
 ### 기능
 - 로그인시 해당 프로그램 내 브라우저로 로그인 가능, 또는 우측 상단 '브라우저로 로그인'으로 로그인
@@ -78,6 +79,7 @@
 - Added volume control to the mini window
 - Press Ctrl+Shift+D to create a debug file. Clicking [Debug] in the [Info] tab at the top left opens the folder where debug files are saved
 - Added an English version (only the player's own UI is in English; the YouTube Music screen itself, such as Home and Search, follows your account and browser language settings)
+- Check your listening history in the player via [Settings] → [Listening Time]
 
 ### Features
 - You can sign in with the in-app browser, or use "Sign in with browser" at the top right
