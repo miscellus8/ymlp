@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>top</title>
+<link rel="stylesheet" href="fonts.css">
+<style>
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; font-size: 13px; font-family: var(--ui-font); color: #fff; user-select: none; text-align: left; }
+  #bar { position: fixed; top: 0; left: 0; right: 0; height: 36px; display: flex; align-items: center; gap: 4px; padding: 0 8px; box-sizing: border-box; background: #000; z-index: 3; }
+  .mbtn { cursor: pointer; border: 0; border-radius: 6px; padding: 5px 12px; background: transparent; color: #fff; font: inherit; font-weight: 500; text-align: left; }
+  .mbtn:hover, .mbtn.on { background: rgba(255,255,255,.2); }
+  #backdrop { position: fixed; inset: 0; z-index: 1; }
+  #backdrop[hidden], .pop[hidden] { display: none; }
+  .pop { position: fixed; z-index: 2; box-sizing: border-box; padding: 4px; border: 1px solid rgba(255,255,255,.22); border-radius: 10px; background: rgba(24,24,24,.98); box-shadow: 0 8px 28px rgba(0,0,0,.65); }
+  .item { display: flex; align-items: flex-start; gap: 10px; min-height: 32px; line-height: 18px; padding: 7px 12px; border-radius: 6px; cursor: pointer; text-align: left; box-sizing: border-box; }
+  .item:hover, .item.on { background: rgba(255,255,255,.16); }
+  .item .grow { flex: 1; }
+  .item .arrow { width: 8px; height: 8px; border-top: 1.6px solid #fff; border-right: 1.6px solid #fff; transform: rotate(45deg); margin: 5px 4px 0 0; flex: none; }
+  .item.acc .arrow { transform: rotate(135deg); }
+  hr { border: 0; border-top: 1px solid rgba(255,255,255,.14); margin: 6px 4px; }
+  .desc { padding: 6px 12px 8px; color: #aaa; font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
+  .radio { flex: none; width: 14px; height: 14px; border: 2px solid #fff; border-radius: 3px; box-sizing: border-box; margin-top: 2px; }
+  .sel .radio { background: #fff; box-shadow: inset 0 0 0 2px #181818; }
+  #loginBtn { margin-left: auto; animation: blink 1.1s ease-in-out infinite; }
+  #loginBtn:hover { animation: none; }
+  @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: .25; } }
+  #infoBtn.new, .item.ghlink.new { animation: blink 1.1s ease-in-out infinite; }
+  #infoBtn.new:hover, #infoBtn.new.on, .item.ghlink.new:hover { animation: none; }
+  #loginBtn[hidden] { display: none; }
+  #loginBtn ~ #spin { margin-left: 8px; }
+  #spin { margin-left: auto; width: 14px; height: 14px; box-sizing: border-box; border: 2px solid rgba(255,255,255,.28); border-top-color: #fff; border-radius: 50%; animation: spin .8s linear infinite; }
+  #spin[hidden] { display: none; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .ghlink { text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; }
+  .item.info:hover { background: none; }
+  .item .tv { color: #ddd; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .info { padding: 7px 12px; min-height: 32px; line-height: 18px; box-sizing: border-box; cursor: default; white-space: nowrap; }
+  .item .txt { overflow-wrap: anywhere; line-height: 18px; }
+  .sub { color: #aaa; font-size: 11.5px; line-height: 16px; margin-top: 1px; }
+  .accbox { margin: 0 0 4px 12px; padding-left: 4px; border-left: 1px solid rgba(255,255,255,.14); }
+</style>
+</head>
+<body>
+  <div id="bar">
+    <button id="menuBtn" class="mbtn">설정</button>
+    <button id="infoBtn" class="mbtn">정보</button>
+    <button id="loginBtn" class="mbtn" title="구글이 앱 안 로그인을 막을 때, Chrome/Edge 창에서 로그인합니다" hidden>브라우저로 로그인</button>
+    <div id="spin" title="싱크 가사를 불러오는 중" hidden></div>
+  </div>
+  <div id="backdrop" hidden></div>
+  <div id="menu" class="pop" hidden></div>
+  <div id="subpop" class="pop" hidden></div>
+  <script src="i18n.js"></script>
+<script src="top.js"></script>
+</body>
+</html>
