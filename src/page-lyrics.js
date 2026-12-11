@@ -8,6 +8,8 @@
   window.__ytlInstalled = true;
 
   const LYRICS_SEL = 'ytmusic-tab-renderer[page-type="MUSIC_PAGE_TYPE_TRACK_LYRICS"]';
+  // 가사 탭 위쪽 버튼/글자의 글꼴 (renderer/fonts.css 와 같게 유지). 가사 본문 글꼴은 그대로 둡니다.
+  const UI_FONT = '"Pretendard", "Pretendard Variable", "Malgun Gothic", "Segoe UI", sans-serif';
   const IDLE_MS = 1500; // 사용자가 스크롤을 멈춘 뒤 현재 줄로 돌아가기까지의 시간
   const SOURCES = ['LRCLIB', 'Kugou', 'LyricFind']; // LyricFind = 유튜브 뮤직이 제공하는 가사(싱크 없음)
   const YTM_SOURCE = 'LyricFind'; // 곡별 소스 선택 버튼(없는 소스는 흐리게 표시)
@@ -16,7 +18,7 @@
     data: null, rendered: null, offset: 0, active: -1,
     box: null, lineEls: [], userScrollAt: 0, needRecenter: false, offEl: null,
     suspended: false, // 사용자가 가사가 아닌 탭을 눌렀을 때
-    sentFor: null, sentAt: 0, sendCount: 0, localD: null, burstUntil: 0, curText: null, prevText: null, keyAt: 0, // 유튜브 가사 텍스트를 메인에 보낸 곡 / 낡은 텍스트 방지용
+    sentFor: null, sentAt: 0, sendCount: 0, localD: null, burstUntil: 0, lastTickAt: 0, lyricsClickAt: 0, curText: null, prevText: null, keyAt: 0, // 유튜브 가사 텍스트를 메인에 보낸 곡 / 낡은 텍스트 방지용
     lastKey: null, // 곡이 바뀌면 싱크 보정을 0으로 되돌리기 위한 기록
   };
 
@@ -37,14 +39,22 @@
   style.textContent = `
     #__ytl { position: fixed; z-index: 1000; box-sizing: border-box; overflow-y: auto; padding: 0 12px 40vh; background: #030303; scroll-behavior: smooth; scrollbar-width: none; }
     #__ytl::-webkit-scrollbar { display: none; }
+    /* 화면 어디에도 스크롤바를 보이지 않게 함 (마우스 휠/터치 스크롤은 그대로 동작) */
+    html, body, * { scrollbar-width: none !important; }
+    *::-webkit-scrollbar { display: none !important; width: 0 !important; height: 0 !important; }
     [data-ytl-noscroll] { scrollbar-width: none !important; }
     [data-ytl-noscroll]::-webkit-scrollbar { display: none !important; }
     #__ytl .ytl-bar { position: sticky; top: 0; z-index: 2; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 0; font-size: 12px; color: #aaa; background: #030303; border-bottom: 1px solid rgba(255,255,255,.18); }
-    #__ytl .ytl-btn, .ytl-chip { cursor: pointer; border: 1px solid rgba(255,255,255,.45); border-radius: 0; padding: 3px 10px; background: transparent; color: #fff; font: inherit; line-height: 1.2; }
+    #__ytl .ytl-btn, .ytl-chip { cursor: pointer; border: 1px solid rgba(255,255,255,.45); border-radius: 6px; padding: 3px 10px; background: transparent; color: #fff; font: inherit; line-height: 1.2; }
     #__ytl .ytl-btn:hover, .ytl-chip:hover { background: rgba(255,255,255,.18); }
+    #__ytl .ytl-ref { padding: 3px 7px; display: inline-flex; align-items: center; }
+    #__ytl .ytl-ref svg { width: 16px; height: 16px; fill: currentColor; display: block; }
+    #__ytl .ytl-ref.spin svg { animation: ytl-spin .8s linear infinite; }
+    @keyframes ytl-spin { to { transform: rotate(360deg); } }
     .ytl-chip.on { background: #fff; border-color: #fff; color: #000; font-weight: 700; }
     .ytl-chip.off { opacity: .35; cursor: default; }
     .ytl-chip.off:hover { background: transparent; }
+    #__ytl .ytl-bar, #__ytl .ytl-bar *, .ytl-chip { font-family: ${UI_FONT}; }
     #__ytl .ytl-src { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
     #__ytl p { margin: 0; padding: 8px 0 8px 14px; border-left: 3px solid transparent; border-radius: 0; font-size: clamp(17px, 4.2vw, 22px); line-height: 1.4; font-weight: 700; color: rgba(255,255,255,.35); cursor: pointer; transition: color .15s, background .15s, border-color .15s; }
     #__ytl p:hover { color: rgba(255,255,255,.7); background: rgba(255,255,255,.04); }
@@ -90,6 +100,7 @@
   // 지금 "가사" 탭을 보고 있는지. 사용자가 다른 탭을 클릭했으면(suspended) 무조건 아님.
   function onLyricsTab() {
     if (S.suspended) return false;
+    if (Date.now() - S.lyricsClickAt < 1200) return true; // 가사 탭을 방금 눌렀으면 유튜브 뮤직이 탭을 바꾸기 전에 먼저 덮음
     const sel = selectedTab();
     if (sel) return isLyricsLabel(sel);
     return isVisible(document.querySelector(LYRICS_SEL));
@@ -100,7 +111,7 @@
     const r = document.querySelector(LYRICS_SEL);
     if (isVisible(r)) return r;
     const tab = lyricsTabEl();
-    if (tab && tab.getAttribute('aria-selected') === 'true') {
+    if (tab && (tab.getAttribute('aria-selected') === 'true' || Date.now() - S.lyricsClickAt < 1200)) {
       return [...document.querySelectorAll('ytmusic-player-page ytmusic-tab-renderer')].find(isVisible) || null;
     }
     return null;
@@ -216,6 +227,7 @@
     S.box.style.display = '';
     applyGeo(g);
     S.box.style.opacity = String(effOpacity(r));
+    S.box.classList.toggle('ytl-solid', r.getAttribute('page-type') !== 'MUSIC_PAGE_TYPE_TRACK_LYRICS');
   }
   window.addEventListener('scroll', reposition, true);
   window.addEventListener('resize', reposition);
@@ -223,7 +235,8 @@
   // 매 프레임: 가사 층이 있으면 위치/투명도를 따라가고, 화면을 열고 닫는 동안(burst)에는 전체 상태도 매 프레임 갱신
   function frame() {
     try {
-      if (Date.now() < S.burstUntil) tick();
+      // 화면을 열고 닫는 동안: 위치는 매 프레임, 전체 상태 갱신(tick)은 약 70ms마다 (매 프레임 하면 버벅임)
+      if (Date.now() < S.burstUntil && Date.now() - S.lastTickAt >= 70) tick();
       else if (S.box) reposition();
     } catch (_) { /* 무시 */ }
     if (typeof requestAnimationFrame === 'function') requestAnimationFrame(frame);
@@ -279,19 +292,33 @@
       const chip = mk(
         'ytl-chip' + (d && s === d.source ? ' on' : '') + (has ? '' : ' off'),
         s,
-        has ? (s === YTM_SOURCE ? '유튜브 뮤직이 제공하는 가사 보기 (싱크 없음)' : s + '의 싱크 가사 보기') : s + '에서 이 곡의 가사를 찾지 못했습니다',
+        has ? (s === YTM_SOURCE ? '' : s + '의 싱크 가사 보기') : s + '에서 이 곡의 가사를 찾지 못했습니다',
         () => { if (has && d && s !== d.source) send({ type: 'setSource', source: s, key: d.key }); }
       );
       src.appendChild(chip);
     }
-    src.appendChild(mk('ytl-btn', '새로고침', '싱크 가사를 다시 불러옵니다', () => {
+    const ref = document.createElement('button');
+    ref.className = 'ytl-btn ytl-ref' + (S.refreshUntil && Date.now() < S.refreshUntil ? ' spin' : '');
+    ref.title = '싱크 가사를 다시 불러옵니다';
+    ref.setAttribute('aria-label', '새로고침');
+    const NS = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    const pth = document.createElementNS(NS, 'path');
+    pth.setAttribute('d', 'M12 6v3l4-4-4-4v3c-4.42 0-8 3.58-8 8 0 1.57.46 3.03 1.24 4.26L6.7 14.8c-.45-.83-.7-1.79-.7-2.8 0-3.31 2.69-6 6-6zm6.76 1.74L17.3 9.2c.44.84.7 1.79.7 2.8 0 3.31-2.69 6-6 6v-3l-4 4 4 4v-3c4.42 0 8-3.58 8-8 0-1.57-.46-3.03-1.24-4.26z');
+    svg.appendChild(pth);
+    ref.appendChild(svg);
+    ref.addEventListener('click', (e) => {
+      e.stopPropagation();
+      ref.classList.add('spin'); // 누르면 바로 돌아가고, 불러오는 동안(최소 1.5초) 계속 돎
       S.sentFor = null;
       S.refreshUntil = Date.now() + 1500; // 눌렀다는 것을 바로 알 수 있도록 최소 1.5초는 "불러오는 중" 표시
       S.refreshKey = trackKey();
       send({ type: 'refreshLyrics', key: trackKey() });
       tick();
-    }));
-    if (d && !(d.synced && d.synced.length) && d.plain) src.append(' · ' + (d.source === YTM_SOURCE ? 'LyricFind 가사 (유튜브 뮤직 제공, 싱크 없음)' : (d.source || '') + ' 가사'));
+    });
+    src.appendChild(ref);
+    if (d && !(d.synced && d.synced.length) && d.plain && d.source !== YTM_SOURCE) src.append(' · ' + (d.source || '') + ' 가사');
     const off = document.createElement('span');
     S.offEl = document.createElement('span');
     S.offEl.textContent = fmtOff();
@@ -318,7 +345,7 @@
         S.lineEls[i] = p;
       });
     } else if (d && !d.plain) {
-      msg(box, '이 곡의 가사를 찾지 못했습니다. [새로고침]으로 다시 불러올 수 있습니다.');
+      msg(box, '이 곡의 가사를 찾지 못했습니다. 새로고침 버튼(↻)으로 다시 불러올 수 있습니다.');
     } else if (d && d.plain) {
       String(d.plain).split(/\r?\n/).forEach((line) => {
         const p = document.createElement('p');
@@ -365,6 +392,7 @@
   }
 
   function tick() {
+    S.lastTickAt = Date.now();
     try {
       const nowKey = trackKey();
       if (nowKey !== S.lastKey) { // 다음 곡으로 넘어가면 싱크 보정을 0.0s로
@@ -440,6 +468,7 @@
       if (mode === 'bar') geo.height = Math.min(geo.height, 46);
       applyGeo(geo);
       box.style.opacity = String(effOpacity(root));
+      box.classList.toggle('ytl-solid', root.getAttribute('page-type') !== 'MUSIC_PAGE_TYPE_TRACK_LYRICS');
       if (S.rendered !== d || S.renderedMode !== mode) {
         build(box, d, mode);
         S.rendered = d;
@@ -487,7 +516,8 @@
     const tab = target && target.closest ? target.closest('tp-yt-paper-tab') : null;
     if (!tab) return;
     S.suspended = !isLyricsLabel(tab);
-    if (S.suspended) unmount();
+    if (S.suspended) { S.lyricsClickAt = 0; unmount(); }
+    else { S.lyricsClickAt = Date.now(); tick(); } // 가사 탭: 누르는 즉시 가사 층을 올림(탭 내용이 바뀔 때까지 기다리지 않음)
   }
   document.addEventListener('click', (e) => onTabActivate(e.target), true);
   document.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') onTabActivate(e.target); }, true);
