@@ -4,9 +4,8 @@
   <a href="#english"><img src="https://flagcdn.com/24x18/us.png" height="16" align="absmiddle" alt="US"> <b>English</b></a>
 </p>
 
-<img width="2560" height="1440" alt="ymlp track(ambient o)" src="https://github.com/user-attachments/assets/df114974-2adb-4b07-a1d6-5c3496abf7dd" />
-<img width="2560" height="1440" alt="ymlp lyric(ambient o)" src="https://github.com/user-attachments/assets/8c0b44fb-c906-4219-8b88-0f1bc1f9cdd4" />
-<img width="420" height="170" alt="ymlp mini tray" src="https://github.com/user-attachments/assets/e21d0d39-311f-4fe8-9a43-032f5d96400d" />
+<img width="2560" height="1440" alt="ymlp synced" src="https://github.com/user-attachments/assets/173fe0d9-a438-449b-987c-11755a176605" />
+<img width="420" height="170" alt="ymlp mini tray" src="https://github.com/user-attachments/assets/190d0835-0b0d-47a5-ad2f-c64e5c51b5eb" />
 
 # YTM Lyrics Player
 
