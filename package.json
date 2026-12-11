@@ -1,6 +1,6 @@
 {
   "name": "ytm-lyrics-player",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "싱크 가사를 지원하는 PC용 유튜브 뮤직 플레이어",
   "main": "main.js",
   "scripts": {

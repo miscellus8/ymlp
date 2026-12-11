@@ -19,6 +19,23 @@ const TOP_H = 36; // 최상단 바(설정) 높이
 const SOURCE_IDS = ['auto', 'LRCLIB', 'Kugou', 'LyricFind'];
 const YTM_SOURCE = 'LyricFind'; // 유튜브 뮤직이 제공하는 가사(싱크 없음)
 const CLOSE_IDS = ['quit', 'tray'];
+const LANG_IDS = ['ko', 'en'];
+// 메인 쪽 문구(트레이 메뉴, 브라우저 로그인 안내창). 설정 바/미니 창 문구는 renderer/i18n.js, 가사 바 문구는 src/page-lyrics.js
+const MSG = {
+  ko: {
+    'tray.open': '열기', 'tray.play': '재생 / 일시정지', 'tray.prev': '이전 곡', 'tray.next': '다음 곡', 'tray.quit': '종료',
+    'login.nobrowser': 'Chrome 또는 Edge를 찾지 못했습니다.', 'login.nobrowserDetail': '브라우저로 로그인하려면 Chrome이나 Edge가 설치되어 있어야 합니다.',
+    'login.buttons': ['계속', '취소'], 'login.msg': '브라우저 창에서 로그인합니다.',
+    'login.detail': (name) => '곧 ' + name + ' 창이 열립니다. 그 창에서 구글 로그인을 마치면 이 앱에 자동으로 반영되고 창이 닫힙니다.\n(아이디/비밀번호는 이 프로그램이 저장하지 않습니다.)',
+  },
+  en: {
+    'tray.open': 'Open', 'tray.play': 'Play / Pause', 'tray.prev': 'Previous', 'tray.next': 'Next', 'tray.quit': 'Exit',
+    'login.nobrowser': 'Could not find Chrome or Edge.', 'login.nobrowserDetail': 'Chrome or Edge must be installed to sign in with a browser.',
+    'login.buttons': ['Continue', 'Cancel'], 'login.msg': 'Signing in with a browser window.',
+    'login.detail': (name) => 'A ' + name + ' window will open shortly. When you finish signing in to Google there, it will be applied to this app automatically and the window will close.\n(This program does not store your ID or password.)',
+  },
+};
+const mt = (k) => (MSG[settings.language] && MSG[settings.language][k]) || MSG.ko[k] || k;
 
 let mainWin = null;
 let ytView = null; // 유튜브 뮤직 화면
@@ -32,7 +49,7 @@ let pollTimer = null;
 let polling = false;
 
 // 설정 (settings.json에 저장되어 껐다 켜도 유지)
-const settings = { preferredSource: 'auto', closeBehavior: 'quit', miniEnabled: false, ambient: false, overlay: false };
+const settings = { preferredSource: 'auto', closeBehavior: 'quit', miniEnabled: false, ambient: false, overlay: false, language: 'ko' };
 
 // 현재 곡/가사 상태
 let curKey = null;
@@ -73,6 +90,7 @@ function loadSettings() {
     if (typeof j.miniEnabled === 'boolean') settings.miniEnabled = j.miniEnabled;
     if (typeof j.ambient === 'boolean') settings.ambient = j.ambient;
     if (typeof j.overlay === 'boolean') settings.overlay = j.overlay;
+    if (LANG_IDS.includes(j.language)) settings.language = j.language;
   } catch (_) { /* 처음 실행이면 기본값 */ }
 }
 function saveSettings() {
@@ -80,6 +98,52 @@ function saveSettings() {
     fs.mkdirSync(path.dirname(settingsFile()), { recursive: true });
     fs.writeFileSync(settingsFile(), JSON.stringify(settings, null, 2), 'utf8');
   } catch (_) { /* 저장 실패는 무시 */ }
+}
+
+// ---- 청취 시간 ----
+// 플레이어가 켜져 있고, 곡이 실제로 재생 중일 때만 집계합니다.
+// 일시정지 / 음소거 / 볼륨 0 / 광고 / 로그인 화면(곡 정보 없음)에서는 세지 않습니다. 백그라운드(트레이/미니 창)에서 재생 중이어도 셉니다.
+const listen = { total: 0, day: '', today: 0 }; // 초 단위
+let listenLast = 0; // 직전 확인 시각(ms)
+let listenSaved = 0;
+let listenDirty = false;
+const listenFile = () => path.join(app.getPath('userData'), 'listen-time.json');
+function dayKey() {
+  const d = new Date();
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+function loadListen() {
+  try {
+    const j = JSON.parse(fs.readFileSync(listenFile(), 'utf8'));
+    if (isFinite(j.total) && j.total >= 0) listen.total = j.total;
+    if (typeof j.day === 'string' && isFinite(j.today) && j.today >= 0) { listen.day = j.day; listen.today = j.today; }
+  } catch (_) { /* 처음이면 0 */ }
+}
+function saveListen() {
+  if (!listenDirty) return;
+  try {
+    fs.mkdirSync(path.dirname(listenFile()), { recursive: true });
+    fs.writeFileSync(listenFile(), JSON.stringify({ total: Math.round(listen.total * 10) / 10, day: listen.day, today: Math.round(listen.today * 10) / 10 }), 'utf8');
+    listenDirty = false;
+  } catch (_) { /* 저장 실패는 무시 */ }
+}
+// 재생 중으로 볼 수 있는 상태인가 (일시정지·음소거·볼륨 0·광고·곡 정보 없음 제외)
+function isListening(s) {
+  return !!(s && s.title && !s.p && !s.ad && !s.muted && s.vol !== 0);
+}
+// 폴링(0.25초)마다 호출: 직전 확인 이후 지난 시간만큼 더함. 절전 등으로 크게 벌어진 간격은 버림
+function countListen(s, now) {
+  now = now || Date.now();
+  const dt = listenLast ? now - listenLast : 0;
+  listenLast = now;
+  const k = dayKey();
+  if (listen.day !== k) { listen.day = k; listen.today = 0; listenDirty = true; } // 날짜가 바뀌면 오늘 기록을 0부터
+  if (dt > 0 && dt <= 5000 && isListening(s)) {
+    listen.total += dt / 1000;
+    listen.today += dt / 1000;
+    listenDirty = true;
+  }
+  if (listenDirty && now - listenSaved >= 30000) { listenSaved = now; saveListen(); }
 }
 
 // ---- GitHub 새 릴리즈 알림 ----
@@ -126,8 +190,20 @@ const TRACK_SCRIPT = `(() => {
       key: window.__ytlTrackKey ? window.__ytlTrackKey() : null,
       title: md ? md.title || '' : '',
       artist: md ? md.artist || '' : '',
-      t: v ? v.currentTime : 0,
-      d: v && isFinite(v.duration) ? v.duration : 0,
+      // 현재 시간도 플레이어 기준(현재 곡 안에서의 위치). video.currentTime 은 자동으로 다음 곡으로 넘어갈 때 이전 곡 길이만큼 더해진 값이 될 수 있음
+      t: (() => { try { const p = document.getElementById('movie_player'); const x = p && p.getCurrentTime ? Number(p.getCurrentTime()) : NaN; if (isFinite(x)) return x; } catch (_) { /* 아래 값 사용 */ } return v ? v.currentTime : 0; })(),
+      // 길이: 유튜브 뮤직 플레이어가 알려주는 '현재 곡'의 길이를 우선 사용 (video.duration 은 다음 곡을 미리 이어 붙이면 이전 곡 + 다음 곡 길이로 불어날 수 있음)
+      d: (() => {
+        try {
+          const p = document.getElementById('movie_player');
+          const a = p && p.getDuration ? Number(p.getDuration()) : 0;
+          if (isFinite(a) && a > 0) return a;
+          const pb = document.querySelector('ytmusic-player-bar #progress-bar');
+          const b = pb ? Number(pb.max || pb.getAttribute('aria-valuemax')) : 0;
+          if (isFinite(b) && b > 0) return b;
+        } catch (_) { /* 아래 값 사용 */ }
+        return v && isFinite(v.duration) ? v.duration : 0;
+      })(),
       p: v ? v.paused : true,
       ad: !!document.querySelector('.ad-showing'),
       art: (() => { const a = md && md.artwork; return a && a.length ? (a[a.length - 1].src || '') : ''; })(),
@@ -143,6 +219,8 @@ const TRACK_SCRIPT = `(() => {
         if (sa !== null && sa !== undefined && bar) return sa === 'false' ? 'off' : 'on';
         return '';
       })(),
+      vol: (() => { try { const s = document.querySelector('ytmusic-player-bar #volume-slider'); const n = s ? Number(s.value) : NaN; if (isFinite(n)) return Math.round(n); const p = document.getElementById('movie_player'); return p && p.getVolume ? Math.round(p.getVolume()) : null; } catch (_) { return null; } })(),
+      muted: (() => { try { const p = document.getElementById('movie_player'); return !!(p && p.isMuted && p.isMuted()); } catch (_) { return false; } })(),
       rep: (() => {
         const bar = document.querySelector('ytmusic-player-bar');
         let m = bar ? (bar.getAttribute('repeat-mode_') || bar.repeatMode || '') : '';
@@ -167,6 +245,20 @@ const clickLike = (kind) => `(() => {
 const LIKE_SCRIPT = clickLike('like');
 const DISLIKE_SCRIPT = clickLike('dislike');
 const SHUFFLE_SCRIPT = `(() => { const b = document.querySelector('ytmusic-player-bar .shuffle'); if (b) b.click(); })()`;
+// 볼륨: 메인 화면의 볼륨 막대(#volume-slider)와 같은 눈금으로 맞춤 (플레이어 API 값과 눈금이 달라서 직접 넣으면 어긋남).
+// 막대에 값을 넣고 변경 이벤트를 보내 유튜브 뮤직이 직접 적용하게 하고, 적용이 안 됐으면 현재 비율로 플레이어에 직접 넣음
+const volumeScript = (n) => `(async () => { const n = Math.max(0, Math.min(100, ${Math.round(Number(n)) || 0}));
+  const p = document.getElementById('movie_player');
+  const s = document.querySelector('ytmusic-player-bar #volume-slider');
+  if (p && n > 0 && p.isMuted && p.isMuted()) p.unMute();
+  const before = p && p.getVolume ? p.getVolume() : null; const sv0 = s ? Number(s.value) : null;
+  if (s) { s.value = n; for (const ev of ['immediate-value-change', 'value-change', 'change']) { try { s.dispatchEvent(new CustomEvent(ev, { bubbles: true, composed: true })); } catch (_) { /* 무시 */ } } }
+  await new Promise((r) => setTimeout(r, 150));
+  if (p && p.setVolume && before !== null && p.getVolume() === before && n !== sv0) {
+    const ratio = sv0 > 0 && before > 0 ? before / sv0 : 1;
+    p.setVolume(Math.max(0, Math.min(100, Math.round(n * ratio))));
+  } })()`;
+const MUTE_SCRIPT = `(() => { const p = document.getElementById('movie_player'); if (p && p.isMuted) { if (p.isMuted()) p.unMute(); else p.mute(); } })()`;
 const REPEAT_SCRIPT = `(() => { const b = document.querySelector('ytmusic-player-bar .repeat'); if (b) b.click(); })()`;
 const PAUSE_SCRIPT = `(() => { const v = document.querySelector('video'); if (v && !v.paused) v.pause(); })()`;
 const NEXT_SCRIPT = `(() => { const b = document.querySelector('ytmusic-player-bar .next-button'); if (b) b.click(); })()`;
@@ -270,14 +362,14 @@ async function browserLogin() {
   if (loginBusy) return { ok: false, reason: 'busy' };
   const exe = findBrowserExe();
   if (!exe) {
-    if (dialog) dialog.showMessageBox(mainWin, { type: 'warning', message: 'Chrome 또는 Edge를 찾지 못했습니다.', detail: '브라우저로 로그인하려면 Chrome이나 Edge가 설치되어 있어야 합니다.' });
+    if (dialog) dialog.showMessageBox(mainWin, { type: 'warning', message: mt('login.nobrowser'), detail: mt('login.nobrowserDetail') });
     return { ok: false, reason: 'nobrowser' };
   }
   if (dialog) {
     const r = await dialog.showMessageBox(mainWin, {
-      type: 'info', buttons: ['계속', '취소'], defaultId: 0, cancelId: 1,
-      message: '브라우저 창에서 로그인합니다.',
-      detail: '곧 ' + path.basename(exe).replace(/\.exe$/i, '') + ' 창이 열립니다. 그 창에서 구글 로그인을 마치면 이 앱에 자동으로 반영되고 창이 닫힙니다.\n(아이디/비밀번호는 이 프로그램이 저장하지 않습니다.)',
+      type: 'info', buttons: mt('login.buttons'), defaultId: 0, cancelId: 1,
+      message: mt('login.msg'),
+      detail: mt('login.detail')(path.basename(exe).replace(/\.exe$/i, '')),
     });
     if (r && r.response === 1) return { ok: false, reason: 'cancel' };
   }
@@ -432,6 +524,7 @@ function createMainWin() {
       catch (e) { pageScriptError = String(e && e.message || e); }
     }
     if (!PAGE_SCRIPT) return;
+    await execYT('window.__ytlLang = ' + JSON.stringify(settings.language)); // 가사 바 문구 언어
     await execYT(PAGE_SCRIPT);
     pushToPage();
   };
@@ -454,14 +547,7 @@ function createMainWin() {
     if (typeof m === 'string' && m.startsWith('__YTL__')) handlePageMessage(m.slice(7));
   });
 
-  wc.on('before-input-event', (event, input) => {
-    if (input.type !== 'keyDown' || !input.control || input.alt) return;
-    const k = input.key.toLowerCase();
-    if (k === 'd' && input.shift) { // Ctrl+Shift+D: 화면 구조 진단 파일 저장
-      event.preventDefault();
-      dumpDom();
-    }
-  });
+  attachDebugKey(wc); // Ctrl+Shift+D: 진단 파일 저장
 
   // 새 창으로 열리는 링크: 유튜브/구글은 같은 화면에서, 그 외는 기본 브라우저로
   wc.setWindowOpenHandler(({ url }) => {
@@ -473,6 +559,7 @@ function createMainWin() {
     return { action: 'deny' };
   });
 
+  attachDebugKey(topView.webContents);
   topView.webContents.on('did-finish-load', sendReleaseHint); // 새로고침 뒤에도 깜박임 상태 유지
   topView.webContents.loadFile(path.join(__dirname, 'renderer', 'top.html'));
 
@@ -495,7 +582,7 @@ function createMainWin() {
     if (quitting || !settings.miniEnabled) return;
     showMini();
   });
-  mainWin.on('restore', hideMini);
+  mainWin.on('restore', onMainRestored);
   // 미니 창이 본창 위치를 따라가도록, 본창의 위치/크기를 기억해 둠(최소화되면 좌표가 이상해지므로 그때는 갱신 안 함)
   for (const ev of ['move', 'resize', 'maximize', 'unmaximize']) mainWin.on(ev, trackGeom);
   trackGeom();
@@ -510,10 +597,51 @@ function trackGeom() {
   } catch (_) { /* 무시 */ }
 }
 
+// 미니 창 → 기존 창: 미니 창의 '기존 창 열기(←)' 버튼이 있는 자리에 기존 창의 최소화 버튼이 오도록 기존 창을 미니 창이 있는 모니터에 엽니다.
+// (miniPos 의 계산을 거꾸로 적용. 최대화 상태였다면 미니 창이 있는 모니터에서 최대화)
+function mainPlacementFromMini() {
+  try {
+    if (!miniWin || miniWin.isDestroyed() || !miniWin.isVisible() || !mainGeom || !screen || !screen.getDisplayMatching) return null;
+    const mb = miniWin.getBounds();
+    const wa = screen.getDisplayMatching(mb).workArea;
+    if (mainGeom.max) return { max: true, wa };
+    const b = mainGeom.b; const c = mainGeom.c || b;
+    const width = Math.min(b.width, wa.width); const height = Math.min(b.height, wa.height);
+    const contentRight = mb.x + MIN_BTN_FROM_RIGHT + (MINI_W - BACK_BTN_FROM_RIGHT);
+    let x = contentRight - c.width - (c.x - b.x); // 콘텐츠 오른쪽 끝에서 폭을 빼고, 창 테두리만큼 보정한 창 왼쪽 위치
+    let y = mb.y - MIN_BTN_FROM_TOP + BACK_BTN_FROM_TOP;
+    x = Math.max(wa.x, Math.min(Math.round(x), wa.x + wa.width - width));
+    y = Math.max(wa.y, Math.min(Math.round(y), wa.y + wa.height - height));
+    return { max: false, wa, bounds: { x, y, width, height } };
+  } catch (_) { return null; }
+}
+// 계산한 위치로 기존 창을 옮김 (최대화였다면 그 모니터에서 최대화)
+function applyMainPlacement(place) {
+  if (!place || !mainWin || mainWin.isDestroyed()) return;
+  try {
+    if (place.max) {
+      if (mainWin.isMaximized()) mainWin.unmaximize();
+      mainWin.setBounds({ x: place.wa.x + 40, y: place.wa.y + 40, width: Math.max(1000, place.wa.width - 80), height: Math.max(620, place.wa.height - 80) }); // 미니 창이 있는 모니터로 옮긴 뒤 최대화
+      mainWin.maximize();
+    } else {
+      if (mainWin.isMaximized()) mainWin.unmaximize();
+      mainWin.setBounds(place.bounds);
+    }
+    trackGeom();
+  } catch (_) { /* 위치 이동에 실패해도 창은 열림 */ }
+}
+// 작업 표시줄 아이콘 등으로 직접 복원할 때도(showMain 을 거치지 않음) 같은 위치 규칙을 적용
+function onMainRestored() {
+  const place = mainPlacementFromMini(); // 숨기기 전에 미니 창 위치를 읽어 둠
+  hideMini();
+  applyMainPlacement(place);
+}
 function showMain() {
   if (!mainWin) return;
+  const place = mainPlacementFromMini(); // 숨기기 전에 미니 창 위치를 읽어 둠
   hideMini();
   if (mainWin.isMinimized()) mainWin.restore();
+  applyMainPlacement(place);
   mainWin.show();
   mainWin.focus();
 }
@@ -521,6 +649,14 @@ function showMain() {
 // ---- 미니 플레이어 (설정의 종료시 '미니 창') ----
 const MINI_W = 420;
 const MINI_H = 170;
+// Ctrl+Shift+D: 진단 파일 저장. 유튜브 화면·설정 바·미니 창·메인 창 어디에서 눌러도 동작
+function attachDebugKey(wc) {
+  if (!wc || !wc.on) return;
+  wc.on('before-input-event', (event, input) => {
+    if (input.type !== 'keyDown' || !input.control || input.alt || !input.shift) return;
+    if (String(input.key).toLowerCase() === 'd') { event.preventDefault(); dumpDom(); }
+  });
+}
 function createMini() {
   miniWin = new BrowserWindow({
     width: MINI_W, height: MINI_H, show: false, frame: false, transparent: true, resizable: false, maximizable: false,
@@ -528,9 +664,23 @@ function createMini() {
     webPreferences: { preload: path.join(__dirname, 'preload-mini.js'), contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
   miniWin.setMenuBarVisibility(false);
+  attachDebugKey(miniWin.webContents);
   miniWin.loadFile(path.join(__dirname, 'renderer', 'mini.html'));
   miniWin.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   miniWin.on('closed', () => { miniWin = null; });
+  // 배율(DPI)이 다른 모니터로 옮기면 투명 창의 크기/클릭 영역이 어긋나 버튼이 안 눌리는 경우가 있어, 옮긴 뒤 크기를 원래대로 다시 맞춤
+  miniWin.on('moved', fixMiniBounds);
+}
+let fixMiniTimer = null;
+function fixMiniBounds() {
+  if (!miniWin || miniWin.isDestroyed()) return;
+  const apply = () => {
+    if (!miniWin || miniWin.isDestroyed()) return;
+    const b = miniWin.getBounds();
+    if (Math.abs(b.width - MINI_W) > 1 || Math.abs(b.height - MINI_H) > 1) miniWin.setBounds({ x: b.x, y: b.y, width: MINI_W, height: MINI_H });
+  };
+  apply();
+  clearTimeout(fixMiniTimer); fixMiniTimer = setTimeout(apply, 120); // 모니터 전환이 끝난 뒤 한 번 더
 }
 // 미니 창 위치: 미니 창의 '앱 열기(←)' 버튼이 본창의 최소화 버튼 바로 그 자리에 오도록 맞춤
 // (최소화를 누른 자리에서 그대로 다시 눌러 본창을 열 수 있게). 본창이 있는 모니터 안에 들어오도록 보정하고,
@@ -568,7 +718,7 @@ function pushMini(st) {
   if (!miniWin || miniWin.isDestroyed() || !miniWin.isVisible()) return;
   miniWin.webContents.send('mini:state', {
     title: st.title || '', artist: st.artist || '', t: st.t || 0, d: st.d || 0, p: !!st.p, art: st.art || '', like: st.like || '',
-    shuf: st.shuf || '', rep: st.rep || '', pal: st.art ? paletteCache.get(st.art) || null : null,
+    lang: settings.language, shuf: st.shuf || '', rep: st.rep || '', vol: typeof st.vol === 'number' ? st.vol : null, muted: !!st.muted, pal: st.art ? paletteCache.get(st.art) || null : null,
   });
 }
 
@@ -719,6 +869,31 @@ function handlePageMessage(raw) {
   }
 }
 
+function miniInfo() {
+  try {
+    if (!miniWin || miniWin.isDestroyed()) return null;
+    const b = miniWin.getBounds(); const d = screen.getDisplayMatching(b);
+    return { bounds: b, expected: { width: MINI_W, height: MINI_H }, visible: miniWin.isVisible(), focused: miniWin.isFocused(), alwaysOnTop: miniWin.isAlwaysOnTop(), scaleFactor: d.scaleFactor, displays: screen.getAllDisplays().map((x) => ({ bounds: x.bounds, scaleFactor: x.scaleFactor })) };
+  } catch (e) { return { error: String(e && e.message || e) }; }
+}
+
+// 진단 파일이 저장되는 debug 폴더 후보: 프로그램이 설치(또는 실행)된 폴더 → 쓸 수 없으면 바탕화면
+function debugDirs() {
+  const base = app.isPackaged ? process.env.PORTABLE_EXECUTABLE_DIR || path.dirname(app.getPath('exe')) : __dirname;
+  return [path.join(base, 'debug'), path.join(app.getPath('desktop'), 'debug')];
+}
+// 정보 → Debug: debug 폴더를 탐색기로 엽니다 (이미 진단 파일이 있는 폴더를 우선, 없으면 만들 수 있는 첫 폴더)
+async function openDebugFolder() {
+  const dirs = debugDirs();
+  let target = dirs.find((d) => { try { return fs.statSync(d).isDirectory(); } catch (_) { return false; } });
+  if (!target) {
+    for (const d of dirs) { try { fs.mkdirSync(d, { recursive: true }); target = d; break; } catch (_) { /* 다음 후보 */ } }
+  }
+  if (!target) return false;
+  const err = await shell.openPath(target);
+  return !err;
+}
+
 // 진단: 가사 탭 주변 구조를 파일로 저장 (글자는 앞 몇 자만 남김)
 async function dumpDom() {
   let json = await execYT('window.__ytlDump ? window.__ytlDump() : null');
@@ -732,19 +907,29 @@ async function dumpDom() {
     for (const r of Array.from(document.querySelectorAll('ytmusic-play-button-renderer')).slice(0, 3)) { const ic = r.querySelector('yt-icon'); const sv = r.querySelector('svg'); const pa = r.querySelector('path');
       out.push({ html: r.outerHTML.replace(/<path[^>]*>/g, '<path/>').slice(0, 900), parent: r.parentElement && r.parentElement.tagName, renderer: css(r), btn: css(r.querySelector('#play-button')), icon: css(ic), svg: css(sv), path: css(pa) }); }
     return { np: document.documentElement.hasAttribute('data-ytl-np'), origVars: window.__ytlOrigVars || null, items: out }; })()`);
+  // 미니 창의 곡 길이/시간이 어긋날 때 원인 확인용: 여러 출처의 시간·길이·볼륨 값을 한꺼번에 기록
+  const timing = await execYT(`(() => { try { const p = document.getElementById('movie_player'); const v = document.querySelector('video'); const pb = document.querySelector('ytmusic-player-bar #progress-bar'); const vs = document.querySelector('ytmusic-player-bar #volume-slider'); const md = navigator.mediaSession && navigator.mediaSession.metadata;
+    const f = (fn) => { try { return fn(); } catch (e) { return 'ERR ' + e.message; } };
+    return { player: p ? { currentTime: f(() => p.getCurrentTime()), duration: f(() => p.getDuration()), volume: f(() => p.getVolume()), muted: f(() => p.isMuted()), state: f(() => p.getPlayerState()), videoId: f(() => (p.getVideoData() || {}).video_id) } : null,
+      video: v ? { currentTime: v.currentTime, duration: v.duration, paused: v.paused, readyState: v.readyState } : null,
+      progressBar: pb ? { value: pb.value, max: pb.max, ariaMax: pb.getAttribute('aria-valuemax') } : null, volumeSlider: vs ? { value: vs.value, max: vs.max } : null,
+      timeInfo: (document.querySelector('ytmusic-player-bar .time-info') || {}).textContent || null, title: md ? md.title : null, url: location.href }; } catch (e) { return { error: String(e.message || e) }; } })()`);
   try { // 메인 쪽 상태(마지막 가사 조회 결과 등)를 함께 기록
     const o = json ? JSON.parse(json) : {};
     o.main = { env: { version: app.getVersion(), packaged: app.isPackaged, electron: process.versions.electron, node: process.versions.node, dirname: __dirname, pageScriptLen: PAGE_SCRIPT.length, pageScriptError },
       curKey, curTrack, trackD, lastD, refLen: refText ? refText.length : 0, hasRes: !!curRes,
-      options: curRes ? curRes.options.map((x) => x.source) : null, lastFetch, settings, playerBar: bar, playButtons: playBtn };
+      options: curRes ? curRes.options.map((x) => x.source) : null, lastFetch, settings, playerBar: bar, playButtons: playBtn, mini: miniInfo(), timing, lastState: lastState ? { title: lastState.title, t: lastState.t, d: lastState.d, p: lastState.p, vol: lastState.vol, muted: lastState.muted, key: lastState.key } : null };
     json = JSON.stringify(o, null, 2);
   } catch (_) { /* 원본 그대로 저장 */ }
-  // 프로그램이 설치(또는 실행)된 폴더에 저장. 쓸 수 없는 폴더면 바탕화면에 저장
-  const dirs = [app.isPackaged ? process.env.PORTABLE_EXECUTABLE_DIR || path.dirname(app.getPath('exe')) : __dirname];
-  dirs.push(app.getPath('desktop'));
+  // 프로그램이 설치(또는 실행)된 폴더 안의 debug 폴더에 저장. 쓸 수 없는 폴더면 바탕화면의 debug 폴더에 저장
+  // 파일 이름: ytm-dom-debug-yymmddhhmmss.json (PC 시각 기준, 누를 때마다 새 파일로 남김)
+  const d = new Date(); const z = (n) => String(n).padStart(2, '0');
+  const stamp = String(d.getFullYear()).slice(2) + z(d.getMonth() + 1) + z(d.getDate()) + z(d.getHours()) + z(d.getMinutes()) + z(d.getSeconds());
+  const dirs = debugDirs();
   for (const dir of dirs) {
     try {
-      fs.writeFileSync(path.join(dir, 'ytm-dom-debug.json'), json || '{"error":"page script not installed"}', 'utf8');
+      fs.mkdirSync(dir, { recursive: true });
+      fs.writeFileSync(path.join(dir, 'ytm-dom-debug-' + stamp + '.json'), json || '{"error":"page script not installed"}', 'utf8');
       return;
     } catch (_) { /* 다음 위치 시도 */ }
   }
@@ -906,6 +1091,7 @@ async function fetchLyricsInner(key, duration, track, n, token, fresh) {
 
 async function pollTick() {
   const s = await execYT(TRACK_SCRIPT);
+  countListen(s);
   if (s) { lastState = s; ensurePalette(s.art); pushMini(s); applyAmbient(false); }
   if (!s || !s.key || !s.title) return; // 재생 중인 곡 정보가 아직 없음
   const key = s.key;
@@ -980,28 +1166,29 @@ function startPolling() {
 }
 
 // ---- 트레이 ----
+function trayMenu() {
+  return Menu.buildFromTemplate([
+    { label: mt('tray.open'), click: showMain },
+    { type: 'separator' },
+    { label: mt('tray.play'), click: () => execYT(PLAYPAUSE_SCRIPT) },
+    { label: mt('tray.prev'), click: () => execYT(PREV_SCRIPT) },
+    { label: mt('tray.next'), click: () => execYT(NEXT_SCRIPT) },
+    { type: 'separator' },
+    { label: mt('tray.quit'), click: () => { quitting = true; app.quit(); } },
+  ]);
+}
 function buildTray() {
   const img = nativeImage.createFromPath(path.join(__dirname, 'assets', 'icon.png')).resize({ width: 16, height: 16 });
   tray = new Tray(img);
   tray.setToolTip('YTM Lyrics Player');
-  tray.setContextMenu(
-    Menu.buildFromTemplate([
-      { label: '열기', click: showMain },
-      { type: 'separator' },
-      { label: '재생 / 일시정지', click: () => execYT(PLAYPAUSE_SCRIPT) },
-      { label: '이전 곡', click: () => execYT(PREV_SCRIPT) },
-      { label: '다음 곡', click: () => execYT(NEXT_SCRIPT) },
-      { type: 'separator' },
-      { label: '종료', click: () => { quitting = true; app.quit(); } },
-    ])
-  );
+  tray.setContextMenu(trayMenu());
   tray.on('click', showMain);
 }
 
 // ---- IPC ----
 ipcMain.handle('seek', (_e, sec, key) => {
   if (key !== curKey) return null; // 곡이 바뀐 뒤의 낡은 가사로는 이동하지 않음
-  return execYT(`(() => { const v = document.querySelector('video'); if (v) v.currentTime = ${Number(sec) || 0}; })()`);
+  return execYT(`(() => { const p = document.getElementById('movie_player'); const s = ${Number(sec) || 0}; if (p && p.seekTo) p.seekTo(s, true); else { const v = document.querySelector('video'); if (v) v.currentTime = s; } })()`);
 });
 ipcMain.handle('top:get', () => ({ ...settings }));
 ipcMain.handle('top:set', (_e, patch) => {
@@ -1025,6 +1212,16 @@ ipcMain.handle('top:set', (_e, patch) => {
     saveSettings();
     if (miniWin && !miniWin.isDestroyed() && miniWin.setAlwaysOnTop) miniWin.setAlwaysOnTop(settings.overlay);
   }
+  if (LANG_IDS.includes(patch.language) && patch.language !== settings.language) {
+    settings.language = patch.language;
+    saveSettings();
+    if (tray) { try { tray.setContextMenu(trayMenu()); } catch (_) { /* 무시 */ } }
+    execYT('window.__ytlLang = ' + JSON.stringify(settings.language) + '; window.__ytlLangChanged && window.__ytlLangChanged();');
+    if (miniWin && !miniWin.isDestroyed()) {
+      if (lastState) pushMini(lastState);
+      else if (miniWin.isVisible()) miniWin.webContents.send('mini:state', { title: '', artist: '', t: 0, d: 0, p: false, art: '', like: '', lang: settings.language, shuf: '', rep: '', vol: null, muted: false, pal: null });
+    }
+  }
   if (typeof patch.ambient === 'boolean') {
     settings.ambient = patch.ambient;
     saveSettings();
@@ -1041,16 +1238,19 @@ ipcMain.handle('mini:cmd', (_e, name, arg) => {
     case 'dislike': return execYT(DISLIKE_SCRIPT);
     case 'shuffle': return execYT(SHUFFLE_SCRIPT);
     case 'repeat': return execYT(REPEAT_SCRIPT);
+    case 'volume': { const n = Number(arg); return isFinite(n) ? execYT(volumeScript(n)) : null; }
+    case 'mute': return execYT(MUTE_SCRIPT);
     case 'restore': showMain(); return null;
     case 'seek': {
       const sec = Number(arg);
       if (!isFinite(sec) || sec < 0) return null;
-      return execYT(`(() => { const v = document.querySelector('video'); if (v) v.currentTime = ${sec}; })()`);
+      return execYT(`(() => { const p = document.getElementById('movie_player'); const s = ${sec}; if (p && p.seekTo) p.seekTo(s, true); else { const v = document.querySelector('video'); if (v) v.currentTime = s; } })()`);
     }
     default: return null;
   }
 });
 ipcMain.handle('top:version', () => app.getVersion());
+ipcMain.handle('top:listen', () => ({ total: Math.floor(listen.total), today: listen.day === dayKey() ? Math.floor(listen.today) : 0 }));
 const GITHUB_URL = 'https://github.com/miscellus8/ymlp';
 ipcMain.handle('top:github', () => {
   topOpen = false; layout();
@@ -1058,6 +1258,7 @@ ipcMain.handle('top:github', () => {
   return shell.openExternal(GITHUB_URL);
 });
 ipcMain.handle('top:releaseHint', () => releaseHint);
+ipcMain.handle('top:debug', () => { topOpen = false; layout(); return openDebugFolder(); });
 ipcMain.handle('top:open', (_e, open) => { topOpen = !!open; layout(); });
 ipcMain.handle('top:browserLogin', () => { topOpen = false; layout(); return browserLogin(); });
 ipcMain.handle('top:reload', () => { topOpen = false; layout(); return forceReload(); });
@@ -1067,6 +1268,7 @@ app.whenReady().then(async () => {
     PAGE_SCRIPT = fs.readFileSync(path.join(__dirname, 'src', 'page-lyrics.js'), 'utf8');
   } catch (e) { PAGE_SCRIPT = ''; pageScriptError = String(e && e.message || e); }
   loadSettings();
+  loadListen();
   Menu.setApplicationMenu(null);
   session.fromPartition(PARTITION).setUserAgent(UA);
   createMainWin();
@@ -1084,5 +1286,6 @@ app.whenReady().then(async () => {
 app.on('before-quit', () => {
   quitting = true;
   clearInterval(pollTimer);
+  saveListen();
 });
 app.on('window-all-closed', () => { if (quitting) app.quit(); });
