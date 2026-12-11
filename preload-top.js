@@ -10,6 +10,8 @@ contextBridge.exposeInMainWorld('topApi', {
   github: () => ipcRenderer.invoke('top:github'),
   browserLogin: () => ipcRenderer.invoke('top:browserLogin'),
   onLoginHint: (cb) => ipcRenderer.on('top:loginHint', (_e, on) => cb(!!on)),
+  onReleaseHint: (cb) => ipcRenderer.on('top:releaseHint', (_e, on) => cb(!!on)),
+  releaseHint: () => ipcRenderer.invoke('top:releaseHint'),
   onLoading: (cb) => ipcRenderer.on('top:loading', (_e, on) => cb(!!on)),
   reload: () => ipcRenderer.invoke('top:reload'),
 });
