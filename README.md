@@ -1,3 +1,7 @@
+<img width="2560" height="1440" alt="ymlp track(ambient o)" src="https://github.com/user-attachments/assets/df114974-2adb-4b07-a1d6-5c3496abf7dd" />
+<img width="2560" height="1440" alt="ymlp lyric(ambient o)" src="https://github.com/user-attachments/assets/8c0b44fb-c906-4219-8b88-0f1bc1f9cdd4" />
+<img width="420" height="170" alt="ymlp mini tray" src="https://github.com/user-attachments/assets/e21d0d39-311f-4fe8-9a43-032f5d96400d" />
+
 # YTM Lyrics Player
 
 '' 싱크 가사를 지원하는 PC용 유튜브 뮤직 플레이어 (Eletron) ''
