@@ -22,6 +22,17 @@
     lastKey: null, // 곡이 바뀌면 싱크 보정을 0으로 되돌리기 위한 기록
   };
 
+  // 가사 바 문구 (설정 → 언어). 메인이 window.__ytlLang 으로 알려줌: 'ko' | 'en'
+  const TXT = {
+    ko: { synced: '싱크 가사 ', view: (s) => s + '의 싱크 가사 보기', none: (s) => s + '에서 이 곡의 가사를 찾지 못했습니다', reloadTitle: '싱크 가사를 다시 불러옵니다', refresh: '새로고침',
+      lyricsSuffix: ' 가사', sync: '싱크 ', earlier: '가사를 0.5초 빠르게', later: '가사를 0.5초 늦게', loading: '가사를 불러오는 중…', reloading: '싱크 가사를 다시 불러오는 중…',
+      notFound: '이 곡의 가사를 찾지 못했습니다. 새로고침 버튼(↻)으로 다시 불러올 수 있습니다.' },
+    en: { synced: 'Synced lyrics ', view: (s) => 'View synced lyrics from ' + s, none: (s) => 'No lyrics found for this song on ' + s, reloadTitle: 'Reload synced lyrics', refresh: 'Refresh',
+      lyricsSuffix: ' lyrics', sync: 'Sync ', earlier: 'Show lyrics 0.5s earlier', later: 'Show lyrics 0.5s later', loading: 'Loading lyrics…', reloading: 'Reloading synced lyrics…',
+      notFound: 'No lyrics found for this song. Use the refresh button (↻) to try again.' },
+  };
+  const L = () => TXT[window.__ytlLang] || TXT.ko;
+  const srcName = (s) => (window.__ytlLang === 'en' ? String(s || '').replace('(싱크 없음)', '(no sync)') : s); // 소스 이름 속 한국어 표기
   const send = (obj) => { try { console.log('__YTL__' + JSON.stringify(obj)); } catch (_) { /* 무시 */ } };
 
   // 현재 재생 중인 곡을 구분하는 값. main.js도 이 함수를 호출해서 같은 값을 씁니다.
@@ -68,6 +79,21 @@
 
   const isVisible = (el) => !!el && el.getClientRects().length > 0;
   const video = () => document.querySelector('video');
+  // 재생 시간/길이/이동: 유튜브 뮤직 플레이어가 알려주는 '현재 곡' 기준 값을 우선 사용.
+  // (곡이 자동으로 넘어갈 때 video 요소의 시간·길이는 이전 곡이 이어 붙은 값이 될 수 있음)
+  const ytPlayer = () => document.getElementById('movie_player');
+  function curTime() {
+    try { const p = ytPlayer(); if (p && p.getCurrentTime) { const x = Number(p.getCurrentTime()); if (isFinite(x)) return x; } } catch (_) { /* 아래 값 사용 */ }
+    const v = video(); return v ? v.currentTime : 0;
+  }
+  function curDur() {
+    try { const p = ytPlayer(); const x = p && p.getDuration ? Number(p.getDuration()) : 0; if (isFinite(x) && x > 0) return x; } catch (_) { /* 아래 값 사용 */ }
+    const v = video(); return v && isFinite(v.duration) ? v.duration : 0;
+  }
+  function seekTo(sec) {
+    try { const p = ytPlayer(); if (p && p.seekTo) { p.seekTo(sec, true); return; } } catch (_) { /* 아래 방법 사용 */ }
+    const v = video(); if (v) v.currentTime = sec;
+  }
 
   // 유튜브 뮤직 가사 탭에 실제로 보이는 가사 텍스트 ("출처: …" 줄은 제외)
   function domLyricsText(root) {
@@ -286,21 +312,21 @@
     const src = document.createElement('span');
     src.className = 'ytl-src';
     const sources = (d && d.sources) || [];
-    src.append('싱크 가사 ');
+    src.append(L().synced);
     for (const s of SOURCES) {
       const has = sources.includes(s);
       const chip = mk(
         'ytl-chip' + (d && s === d.source ? ' on' : '') + (has ? '' : ' off'),
         s,
-        has ? (s === YTM_SOURCE ? '' : s + '의 싱크 가사 보기') : s + '에서 이 곡의 가사를 찾지 못했습니다',
+        has ? (s === YTM_SOURCE ? '' : L().view(s)) : L().none(s),
         () => { if (has && d && s !== d.source) send({ type: 'setSource', source: s, key: d.key }); }
       );
       src.appendChild(chip);
     }
     const ref = document.createElement('button');
     ref.className = 'ytl-btn ytl-ref' + (S.refreshUntil && Date.now() < S.refreshUntil ? ' spin' : '');
-    ref.title = '싱크 가사를 다시 불러옵니다';
-    ref.setAttribute('aria-label', '새로고침');
+    ref.title = L().reloadTitle;
+    ref.setAttribute('aria-label', L().refresh);
     const NS = 'http://www.w3.org/2000/svg';
     const svg = document.createElementNS(NS, 'svg');
     svg.setAttribute('viewBox', '0 0 24 24');
@@ -318,17 +344,17 @@
       tick();
     });
     src.appendChild(ref);
-    if (d && !(d.synced && d.synced.length) && d.plain && d.source !== YTM_SOURCE) src.append(' · ' + (d.source || '') + ' 가사');
+    if (d && !(d.synced && d.synced.length) && d.plain && d.source !== YTM_SOURCE) src.append(' · ' + srcName(d.source || '') + L().lyricsSuffix);
     const off = document.createElement('span');
     S.offEl = document.createElement('span');
     S.offEl.textContent = fmtOff();
-    off.append('싱크 ', mk('ytl-btn', '−', '가사를 0.5초 빠르게', () => setOffset(S.offset - 0.5)), ' ', S.offEl, ' ',
-      mk('ytl-btn', '+', '가사를 0.5초 늦게', () => setOffset(S.offset + 0.5)));
+    off.append(L().sync, mk('ytl-btn', '−', L().earlier, () => setOffset(S.offset - 0.5)), ' ', S.offEl, ' ',
+      mk('ytl-btn', '+', L().later, () => setOffset(S.offset + 0.5)));
     bar.append(src, off);
     box.appendChild(bar);
     if (mode === 'bar') return; // 유튜브 뮤직 가사는 그대로 두고 상단 버튼 줄만 표시
 
-    if (d && d.loading) return msg(box, d.msg || '가사를 불러오는 중…');
+    if (d && d.loading) return msg(box, d.msg || L().loading);
     box.scrollTo({ top: 0, behavior: 'instant' }); // 새 가사는 항상 맨 위에서 시작
 
     if (d && d.synced && d.synced.length) {
@@ -338,14 +364,13 @@
         p.addEventListener('click', () => {
           // 지금 재생 중인 곡의 가사일 때만 이동 (곡이 바뀐 직후의 낡은 가사로는 이동하지 않음)
           if (!S.data || S.data.key !== trackKey()) return;
-          const v = video();
-          if (v) v.currentTime = Math.max(0, ln.t + S.offset);
+          seekTo(Math.max(0, ln.t + S.offset));
         });
         box.appendChild(p);
         S.lineEls[i] = p;
       });
     } else if (d && !d.plain) {
-      msg(box, '이 곡의 가사를 찾지 못했습니다. 새로고침 버튼(↻)으로 다시 불러올 수 있습니다.');
+      msg(box, L().notFound);
     } else if (d && d.plain) {
       String(d.plain).split(/\r?\n/).forEach((line) => {
         const p = document.createElement('p');
@@ -369,8 +394,7 @@
     const d = S.data;
     if (!d || !d.synced || !S.box || !S.lineEls.length) return;
     if (document.querySelector('.ad-showing')) return; // 광고 중에는 멈춤
-    const v = video();
-    const idx = findLine(d.synced, (v ? v.currentTime : 0) - S.offset);
+    const idx = findLine(d.synced, curTime() - S.offset);
     const changed = idx !== S.active || force;
     if (changed) {
       S.active = idx;
@@ -409,8 +433,8 @@
       if (d && d.key !== nowKey) d = null;
       // 곡 키가 같아 보여도 재생 시간 길이가 다르면 다른 곡의 가사 (자동 다음 곡 넘김 때의 어긋남 방지)
       if (d && d.dur > 0) {
-        const v = video();
-        if (v && isFinite(v.duration) && v.duration > 0 && Math.abs(v.duration - d.dur) > 3) d = null;
+        const cd = curDur();
+        if (cd > 0 && Math.abs(cd - d.dur) > 3) d = null;
       }
 
       const synced = !!(d && d.synced && d.synced.length);
@@ -448,7 +472,7 @@
       // 새로고침을 막 눌렀으면 결과가 도착해도 잠시 "불러오는 중"을 보여줌 (동작했는지 확인할 수 있게)
       if (S.refreshUntil && Date.now() >= S.refreshUntil) { S.refreshUntil = 0; S.refD = null; }
       if (S.refreshUntil && Date.now() < S.refreshUntil && S.refreshKey === nowKey) {
-        d = S.refD && S.refD.key === nowKey ? S.refD : (S.refD = { key: nowKey, loading: true, msg: '싱크 가사를 다시 불러오는 중…', synced: null, plain: null, sources: [], dur: 0 });
+        d = S.refD && S.refD.key === nowKey ? S.refD : (S.refD = { key: nowKey, loading: true, msg: L().reloading, synced: null, plain: null, sources: [], dur: 0 });
       }
       // 가사 탭을 보고 있으면 항상 가사 층으로 덮습니다. 아직 정보가 없을 때는 "불러오는 중", 오래 없으면 "찾지 못함" 안내.
       if (!d) {
@@ -493,6 +517,7 @@
   // 내용이 같아도 가사 층이 없어야 할 때 사라져 있다면 tick이 다시 만들어 줌.
   const sigOf = (d) => !d ? '' : [d.key, d.source, d.loading ? 1 : 0, d.dur, d.synced ? d.synced.length : -1,
     d.plain ? d.plain.length : -1, (d.sources || []).join(',')].join('|');
+  window.__ytlLangChanged = () => { S.rendered = null; S.refD = null; tick(); }; // 언어가 바뀌면 가사 바를 새 언어로 다시 그림
   window.__ytlSetData = (d) => {
     const sig = sigOf(d);
     if (d && S.data && S.dataSig === sig) { tick(); return; }

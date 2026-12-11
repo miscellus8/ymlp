@@ -86,7 +86,9 @@ function ambientCss(pal, artUrl) {
       // 가사 층이 덮고 있는 유튜브 뮤직 원래 가사 글자는 투명하게 가림(글자 자체는 남겨 둠: 가사 확인용으로 읽기 때문)
       N + ' ytmusic-play-button-renderer { --ytmusic-general-background-a: __ORIG_A__; --ytmusic-general-background-b: __ORIG_B__; --ytmusic-general-background-c: __ORIG_C__; }',
       // 마우스를 올렸을 때 뜨는 재생 버튼(흰 원 + 검은 삼각형): 삼각형 색을 직접 고정 (배경 투명 처리의 영향을 받지 않게)
-      N + ' ytmusic-play-button-renderer yt-icon, ' + N + ' ytmusic-play-button-renderer iron-icon, ' + N + ' ytmusic-play-button-renderer svg, ' + N + ' ytmusic-play-button-renderer svg path { color: #030303 !important; fill: #030303 !important; }',
+      // 단, 다음 트랙 목록의 곡 앞 아이콘(어두운 막 위의 재생/소리 모양)은 원래대로 흰색이어야 하므로 제외하고 흰색으로 고정
+      N + ' ytmusic-play-button-renderer:not(ytmusic-player-queue-item *) yt-icon, ' + N + ' ytmusic-play-button-renderer:not(ytmusic-player-queue-item *) iron-icon, ' + N + ' ytmusic-play-button-renderer:not(ytmusic-player-queue-item *) svg, ' + N + ' ytmusic-play-button-renderer:not(ytmusic-player-queue-item *) svg path { color: #030303 !important; fill: #030303 !important; }',
+      N + ' ytmusic-player-queue-item ytmusic-play-button-renderer yt-icon, ' + N + ' ytmusic-player-queue-item ytmusic-play-button-renderer iron-icon, ' + N + ' ytmusic-player-queue-item ytmusic-play-button-renderer svg, ' + N + ' ytmusic-player-queue-item ytmusic-play-button-renderer svg path { color: #fff !important; fill: #fff !important; }',
       N + ' #__ytl { background: transparent !important; }',
       // 유튜브 뮤직이 아직 가사 탭 내용으로 바꾸기 전(다음 트랙 목록이 아직 보이는 동안)에는 불투명하게 덮음
       N + ' #__ytl.ytl-solid { background: #030303 !important; }',
