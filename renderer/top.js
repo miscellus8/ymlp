@@ -3,23 +3,40 @@ const $ = (id) => document.getElementById(id);
 
 const SUBMENUS = {
   close: {
-    label: '종료시',
-    desc: '선택한 동작은 프로그램을 껐다 켜도 그대로 유지됩니다.',
+    label: '종료',
     key: 'closeBehavior',
     opts: [
-      { id: 'quit', label: '바로 종료', sub: '프로그램이 완전히 종료됩니다' },
-      { id: 'tray', label: '백그라운드로 이동', sub: '숨겨진 아이콘에서 다시 열거나 종료할 수 있습니다' },
+      { id: 'quit', label: '바로 종료' },
+      { id: 'tray', label: '백그라운드로 이동' },
+      { sep: true },
+      { check: 'miniEnabled', label: '미니 창 활성화' }, // 위 두 항목과 별개로 켜고 끔 (최소화하면 미니 창)
+    ],
+  },
+  ambient: {
+    label: '앰비언트 모드',
+    key: 'ambient',
+    opts: [
+      { id: true, label: '활성화' },
+      { id: false, label: '비활성화' },
+    ],
+  },
+  overlay: {
+    label: '오버레이',
+    desc: '활성화시 항상 미니 창을 프로그램 위에 위치시킵니다.',
+    key: 'overlay',
+    opts: [
+      { id: true, label: '활성화' },
+      { id: false, label: '비활성화' },
     ],
   },
   lyrics: {
     label: '가사',
-    desc: '선택한 음원사의 싱크 가사를 우선적으로 불러옵니다. 가사가 없는 경우 지원하지 않습니다.',
     key: 'preferredSource',
     opts: [
       { id: 'auto', label: '자동 (추천)' },
       { id: 'LRCLIB', label: 'LRCLIB' },
       { id: 'Kugou', label: 'Kugou' },
-      { id: 'LyricFind', label: 'LyricFind', sub: '유튜브 뮤직이 제공하는 가사 (싱크 없음)' },
+      { id: 'LyricFind', label: 'LyricFind' },
     ],
   },
 };
@@ -28,6 +45,7 @@ let settings = { preferredSource: 'auto', closeBehavior: 'quit' };
 let open = null; // null | 'settings' | 'info'
 let openSub = null;
 let version = '';
+let hasNew = false; // GitHub 에 새 릴리즈가 올라와 있고 아직 확인하지 않음
 
 function el(tag, cls, text) {
   const e = document.createElement(tag);
@@ -38,9 +56,21 @@ function el(tag, cls, text) {
 
 function subContent(def) {
   const frag = document.createDocumentFragment();
-  frag.append(el('div', 'desc', def.desc));
+  if (def.desc) frag.append(el('div', 'desc', def.desc));
   for (const o of def.opts) {
-    const row = el('div', 'item' + (settings[def.key] === o.id ? ' sel' : ''));
+    if (o.sep) { frag.append(el('hr')); continue; }
+    if (o.check) {
+      const row = el('div', 'item' + (settings[o.check] ? ' sel' : '')); // 다른 항목과 같은 모양(켜지면 채워진 네모)
+      row.append(el('span', 'radio'), el('div', 'txt', o.label));
+      row.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        settings = await window.topApi.set({ [o.check]: !settings[o.check] });
+        render();
+      });
+      frag.append(row);
+      continue;
+    }
+    const row = el('div', 'item' + (!!settings[def.key] === o.id || settings[def.key] === o.id ? ' sel' : ''));
     const txt = el('div', 'txt');
     txt.append(document.createTextNode(o.label));
     if (o.sub) txt.append(el('div', 'sub', o.sub));
@@ -72,8 +102,8 @@ function render() {
   menu.hidden = false;
   if (open === 'info') { // 정보: 선택 항목 없이 버전만 표시
     menu.style.width = 'auto';
-    menu.append(el('div', 'info', '버전: ' + version));
-    const gh = el('div', 'item ghlink', 'GitHub');
+    menu.append(el('div', 'item info', '버전: ' + version));
+    const gh = el('div', 'item ghlink' + (hasNew ? ' new' : ''), 'GitHub');
     gh.title = 'https://github.com/miscellus8/ymlp';
     gh.addEventListener('click', async (e) => { e.stopPropagation(); await setOpen(null); window.topApi.github(); });
     menu.append(gh);
@@ -84,7 +114,7 @@ function render() {
   const fly = canFlyout(menuRect);
 
   const items = {};
-  for (const id of ['close', 'lyrics']) {
+  for (const id of ['close', 'lyrics', 'ambient', 'overlay']) {
     const def = SUBMENUS[id];
     const it = el('div', 'item' + (openSub === id ? ' on' : '') + (!fly ? ' acc' : ''));
     it.append(el('span', 'grow', def.label), el('span', 'arrow'));
@@ -148,4 +178,7 @@ if (window.topApi.onLoading) window.topApi.onLoading((on) => { $('spin').hidden 
 
 // 로그인 화면일 때만 보이는 "브라우저로 로그인" 버튼 (구글이 앱 안 로그인을 막는 경우 대비)
 $('loginBtn').addEventListener('click', () => window.topApi.browserLogin());
+function setNew(on) { hasNew = !!on; $('infoBtn').classList.toggle('new', hasNew); if (open === 'info') render(); }
+if (window.topApi.onReleaseHint) window.topApi.onReleaseHint(setNew);
+if (window.topApi.releaseHint) window.topApi.releaseHint().then(setNew).catch(() => {});
 if (window.topApi.onLoginHint) window.topApi.onLoginHint((on) => { $('loginBtn').hidden = !on; });

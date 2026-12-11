@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src https: data:; style-src 'self' 'unsafe-inline'; script-src 'self'">
+<title>YTM Lyrics Player 미니</title>
+<link rel="stylesheet" href="fonts.css">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+  html, body { width: 100%; height: 100%; background: transparent; overflow: hidden;
+    font-family: var(--ui-font); color: #fff; }
+  /* --bg: 앨범의 대표 색(어둡게 조정), --acc: 두 번째 대표 색, --accl: 활성 아이콘용 밝은 톤. 색을 못 뽑으면 기본 붉은 색 */
+  #card { --bg: #2a0d0f; --acc: #e61a1a; --accl: #ff5050; position: relative; width: 100%; height: 100%; border-radius: 14px; overflow: hidden;
+    background: var(--bg); border: 1px solid rgba(255,255,255,.14); -webkit-app-region: drag; transition: background .6s; }
+  #bgart { position: absolute; left: -30px; top: -30px; width: calc(100% + 60px); height: calc(100% + 60px); object-fit: cover;
+    filter: blur(22px); opacity: .38; pointer-events: none; }
+  #bgart:not([src]) { display: none; }
+  #shade { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(135deg, rgba(0,0,0,.10) 0%, rgba(0,0,0,.38) 100%); }
+  #accent { position: absolute; left: 10px; top: 14px; bottom: 14px; width: 6px; border-radius: 3px; background: var(--acc); transition: background .6s; }
+  #art { position: absolute; left: 28px; top: 14px; width: 84px; height: 84px; border-radius: 10px; object-fit: cover;
+    background: #3a1517; border: 1px solid rgba(255,255,255,.18); }
+  #info { position: absolute; left: 126px; right: 56px; top: 16px; }
+  #title { font-size: 17px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #artist { margin-top: 3px; font-size: 14px; color: #b9a3a4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #back { position: absolute; right: 12px; top: 4px; width: 32px; height: 32px; -webkit-app-region: no-drag; }
+  .ibtn { width: 34px; height: 34px; border: 0; border-radius: 50%; background: transparent; color: #cdbdbd; cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center; -webkit-app-region: no-drag; }
+  .ibtn:hover { background: rgba(255,255,255,.12); color: #fff; }
+  .ibtn svg { width: 22px; height: 22px; fill: currentColor; }
+  .ibtn.on { color: var(--accl); }
+  #times { position: absolute; left: 126px; right: 14px; top: 76px; display: flex; align-items: center; gap: 8px;
+    font-size: 11px; color: #a89394; font-variant-numeric: tabular-nums; -webkit-app-region: no-drag; }
+  #bar { position: relative; flex: 1; height: 5px; border-radius: 3px; background: rgba(255,255,255,.16); cursor: pointer; }
+  #fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0; border-radius: 3px; background: var(--acc); }
+  #ctrl { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); display: flex; align-items: center; gap: 5px;
+    padding: 4px 12px; border-radius: 30px; background: rgba(0,0,0,.34); border: 1px solid rgba(255,255,255,.12); }
+  #play { border-radius: 50%; background: var(--acc); color: #fff; }
+  #play:hover { filter: brightness(1.15); }
+  #dislike svg { transform: rotate(180deg); }
+  #ctrl .ibtn { width: 38px; height: 38px; border-radius: 50%; } #ctrl #play { width: 46px; height: 46px; }
+  #ctrl .ibtn svg { width: 25px; height: 25px; } #ctrl #play svg { width: 30px; height: 30px; } #ctrl #shuffle svg, #ctrl #repeat svg { width: 23px; height: 23px; }
+  /* 셔플/반복: 꺼짐은 흐리게, 켜짐은 흰색 + 밝은 배경 + 아래 점으로 한눈에 구분 */
+  #ctrl #shuffle, #ctrl #repeat { position: relative; opacity: .5; }
+  #ctrl #shuffle:hover, #ctrl #repeat:hover { opacity: .85; }
+  #ctrl #shuffle.on, #ctrl #repeat.on { opacity: 1; color: #fff; background: rgba(255,255,255,.22); }
+  #ctrl #shuffle.on::after, #ctrl #repeat.on::after { content: ''; position: absolute; left: 50%; bottom: 3px; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: #fff; }
+</style>
+</head>
+<body>
+<div id="card">
+  <img id="bgart" alt="">
+  <div id="shade"></div>
+  <div id="accent"></div>
+  <img id="art" alt="">
+  <div id="info"><div id="title">재생 중인 곡이 없습니다</div><div id="artist"></div></div>
+  <button id="back" class="ibtn" title="앱 열기"><svg viewBox="0 0 24 24"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg></button>
+  <div id="times"><span id="cur">0:00</span><div id="bar"><div id="fill"></div></div><span id="dur">0:00</span></div>
+  <div id="ctrl">
+    <button id="shuffle" class="ibtn" title="셔플 재생"><svg viewBox="0 0 24 24"><path d="M10.59 9.17L5.41 4 4 5.41l5.17 5.17 1.42-1.41zM14.5 4l2.04 2.04L4 18.59 5.41 20 17.96 7.46 20 9.5V4h-5.5zm.33 9.41l-1.41 1.41 3.13 3.13L14.5 20H20v-5.5l-2.04 2.04-3.13-3.13z"/></svg></button>
+    <button id="like" class="ibtn" title="좋아요"><svg viewBox="0 0 24 24"><path id="likePath" d="M9 21h9c.83 0 1.54-.5 1.84-1.22l3.02-7.05c.09-.23.14-.47.14-.73v-2c0-1.1-.9-2-2-2h-6.31l.95-4.57.03-.32c0-.41-.17-.79-.44-1.06L14.17 1 7.59 7.59C7.22 7.95 7 8.45 7 9v10c0 1.1.9 2 2 2zM9 9l4.34-4.34L12 10h9v2l-3 7H9V9zM1 9h4v12H1z"/></svg></button>
+    <button id="prev" class="ibtn" title="이전 곡"><svg viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg></button>
+    <button id="play" class="ibtn" title="재생 / 일시정지"><svg viewBox="0 0 24 24"><path id="playPath" d="M8 5v14l11-7z"/></svg></button>
+    <button id="next" class="ibtn" title="다음 곡"><svg viewBox="0 0 24 24"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg></button>
+    <button id="dislike" class="ibtn" title="싫어요"><svg viewBox="0 0 24 24"><path id="dislikePath" d="M9 21h9c.83 0 1.54-.5 1.84-1.22l3.02-7.05c.09-.23.14-.47.14-.73v-2c0-1.1-.9-2-2-2h-6.31l.95-4.57.03-.32c0-.41-.17-.79-.44-1.06L14.17 1 7.59 7.59C7.22 7.95 7 8.45 7 9v10c0 1.1.9 2 2 2zM9 9l4.34-4.34L12 10h9v2l-3 7H9V9zM1 9h4v12H1z"/></svg></button>
+    <button id="repeat" class="ibtn" title="반복 재생"><svg viewBox="0 0 24 24"><path id="repeatPath" d="M7 7h10v3l4-4-4-4v3H5v6h2V7zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2v4z"/><circle id="repeatDot" cx="12" cy="12" r="2.6" display="none"/></svg></button>
+  </div>
+</div>
+<script src="mini.js"></script>
+</body>
+</html>
