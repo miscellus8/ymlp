@@ -46,6 +46,7 @@ let miniWin = null; // 백그라운드(미니 창) 플레이어
 let lastState = null;
 let quitting = false;
 let pollTimer = null;
+let watchdogTimer = null;
 let polling = false;
 
 // 설정 (settings.json에 저장되어 껐다 켜도 유지)
@@ -296,7 +297,10 @@ function setupLoadGuard(wc) {
     setTimeout(recover, 2000);
   });
   wc.on('render-process-gone', () => setTimeout(recover, 500));
-  setInterval(() => { if (since && Date.now() - since > LOAD_STALL_MS) recover(); }, 3000);
+  const guardTimer = setInterval(() => {
+    if (wc.isDestroyed()) { clearInterval(guardTimer); return; } // 화면이 닫히면 감시도 멈춤
+    if (since && Date.now() - since > LOAD_STALL_MS) recover();
+  }, 3000);
 }
 
 // ---- 브라우저로 로그인 (구글이 앱 안 로그인을 막을 때) ----
@@ -583,6 +587,8 @@ function createMainWin() {
     showMini();
   });
   mainWin.on('restore', onMainRestored);
+  // 창이 완전히 닫히면 참조를 비워서, 남아 있는 타이머/트레이 메뉴가 이미 없어진 창에 접근하지 않게 함
+  mainWin.on('closed', () => { mainWin = null; });
   // 미니 창이 본창 위치를 따라가도록, 본창의 위치/크기를 기억해 둠(최소화되면 좌표가 이상해지므로 그때는 갱신 안 함)
   for (const ev of ['move', 'resize', 'maximize', 'unmaximize']) mainWin.on(ev, trackGeom);
   trackGeom();
@@ -637,7 +643,7 @@ function onMainRestored() {
   applyMainPlacement(place);
 }
 function showMain() {
-  if (!mainWin) return;
+  if (!mainWin || mainWin.isDestroyed()) return;
   const place = mainPlacementFromMini(); // 숨기기 전에 미니 창 위치를 읽어 둠
   hideMini();
   if (mainWin.isMinimized()) mainWin.restore();
@@ -1151,8 +1157,9 @@ async function pollTick() {
 // 안전장치: 화면이 가사 정보를 놓쳤을 때(처음 열 때, 화면 전환 등) 몇 초 안에 스스로 다시 받도록 주기적으로 전달.
 // 이미 같은 내용이면 화면 쪽에서 무시하므로 스크롤/선택 상태가 흐트러지지 않습니다.
 function startWatchdog() {
-  setInterval(() => {
-    if (!ytView || ytView.webContents.isDestroyed() || !mainWin || !mainWin.isVisible()) return;
+  clearInterval(watchdogTimer);
+  watchdogTimer = setInterval(() => {
+    if (quitting || !mainWin || mainWin.isDestroyed() || !ytView || ytView.webContents.isDestroyed() || !mainWin.isVisible()) return;
     if (curKey) pushToPage();
   }, 2500);
 }
@@ -1286,6 +1293,7 @@ app.whenReady().then(async () => {
 app.on('before-quit', () => {
   quitting = true;
   clearInterval(pollTimer);
+  clearInterval(watchdogTimer);
   saveListen();
 });
 app.on('window-all-closed', () => { if (quitting) app.quit(); });
