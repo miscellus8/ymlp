@@ -6,7 +6,8 @@
   "scripts": {
     "start": "electron .",
     "dist": "electron-builder --win --publish never",
-    "dist:safe": "electron-builder --win --publish never -c.nsis.include=build/safe.nsh -c.nsis.createDesktopShortcut=true -c.nsis.createStartMenuShortcut=true"
+    "dist:safe": "electron-builder --win --publish never -c.nsis.include=build/safe.nsh -c.nsis.createDesktopShortcut=true -c.nsis.createStartMenuShortcut=true",
+    "patch": "node scripts/make-patch.js"
   },
   "devDependencies": {
     "electron": "^33.2.0",
@@ -20,6 +21,8 @@
       "main.js",
       "preload-top.js",
       "preload-mini.js",
+      "preload-update.js",
+      "preload-dialog.js",
       "src/**/*",
       "renderer/**/*",
       "assets/**/*"

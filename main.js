@@ -3,6 +3,7 @@
 const { app, BrowserWindow, WebContentsView, ipcMain, Tray, Menu, nativeImage, session, shell, dialog, screen, net } = require('electron');
 const { spawn } = require('child_process');
 const fs = require('fs');
+const crypto = require('crypto');
 const path = require('path');
 const { getLyrics, chooseOption } = require('./src/lyrics');
 const { paletteFromBGRA, ambientCss } = require('./src/palette');
@@ -25,13 +26,17 @@ const MSG = {
   ko: {
     'tray.open': '열기', 'tray.play': '재생 / 일시정지', 'tray.prev': '이전 곡', 'tray.next': '다음 곡', 'tray.quit': '종료',
     'login.nobrowser': 'Chrome 또는 Edge를 찾지 못했습니다.', 'login.nobrowserDetail': '브라우저로 로그인하려면 Chrome이나 Edge가 설치되어 있어야 합니다.',
-    'login.buttons': ['계속', '취소'], 'login.msg': '브라우저 창에서 로그인합니다.',
+    'login.ok': ['확인'], 'login.buttons': ['계속', '취소'], 'login.msg': '브라우저 창에서 로그인합니다.',
+    'update.buttons': ['업데이트', '닫기'], 'update.msg': '새로운 업데이트가 있습니다.', 'update.new': '새 버전', 'update.cur': '현재 버전',
+    'update.dl': '업데이트 파일을 받는 중…', 'update.inst': '설치를 시작합니다. 곧 프로그램이 종료되고 업데이트됩니다.', 'update.fail': '자동 업데이트에 실패했습니다. 릴리즈 페이지에서 직접 받아 설치해 주세요.', 'update.cancel': '취소', 'update.page': '릴리즈 페이지', 'update.beta': '(베타) 여기까지가 실제 업데이트 화면입니다. 실제로 설치하지는 않습니다.',
     'login.detail': (name) => '곧 ' + name + ' 창이 열립니다. 그 창에서 구글 로그인을 마치면 이 앱에 자동으로 반영되고 창이 닫힙니다.\n(아이디/비밀번호는 이 프로그램이 저장하지 않습니다.)',
   },
   en: {
     'tray.open': 'Open', 'tray.play': 'Play / Pause', 'tray.prev': 'Previous', 'tray.next': 'Next', 'tray.quit': 'Exit',
     'login.nobrowser': 'Could not find Chrome or Edge.', 'login.nobrowserDetail': 'Chrome or Edge must be installed to sign in with a browser.',
-    'login.buttons': ['Continue', 'Cancel'], 'login.msg': 'Signing in with a browser window.',
+    'login.ok': ['OK'], 'login.buttons': ['Continue', 'Cancel'], 'login.msg': 'Signing in with a browser window.',
+    'update.buttons': ['Update', 'Close'], 'update.msg': 'A new update is available.', 'update.new': 'New version', 'update.cur': 'Current version',
+    'update.dl': 'Downloading the update…', 'update.inst': 'Starting the installer. The app will close and update shortly.', 'update.fail': 'Automatic update failed. Please download and install it from the release page.', 'update.cancel': 'Cancel', 'update.page': 'Release page', 'update.beta': '(Beta) This is the real update screen. Nothing is installed.',
     'login.detail': (name) => 'A ' + name + ' window will open shortly. When you finish signing in to Google there, it will be applied to this app automatically and the window will close.\n(This program does not store your ID or password.)',
   },
 };
@@ -147,25 +152,174 @@ function countListen(s, now) {
   if (listenDirty && now - listenSaved >= 30000) { listenSaved = now; saveListen(); }
 }
 
-// ---- GitHub 새 릴리즈 알림 ----
-// 공개 GitHub 주소(최신 릴리즈 정보)만 조회합니다. 로그인/개인정보는 쓰지 않습니다.
-// 현재 버전보다 높은 릴리즈가 올라와 있고 아직 '정보 → GitHub'를 눌러 확인하지 않았다면 정보/GitHub 항목이 깜박입니다.
+// ---- GitHub 새 릴리즈 알림 / 자동 업데이트 ----
+// 공개 GitHub 주소(최신 릴리즈 정보와 릴리즈 파일)만 사용합니다. 로그인/개인정보는 쓰지 않습니다.
+// 현재 버전보다 높은 릴리즈가 올라와 있으면 업데이트할 때까지 정보/GitHub 항목이 계속 깜박이고(GitHub 를 눌러도 멈추지 않음),
+// 프로그램을 켤 때마다 업데이트 안내 창을 한 번 띄웁니다. [업데이트]를 누르면 릴리즈 파일을 받아 스스로 설치합니다.
 const RELEASE_API = 'https://api.github.com/repos/miscellus8/ymlp/releases/latest';
+const ASSET_URL_RE = /^https:\/\/github\.com\/miscellus8\/ymlp\/releases\/download\//;
+const BETA = false; // (베타 빌드에서만 켜짐)
 let latestRelease = null; // 새 릴리즈의 태그(예: 'v1.3.0'), 없으면 null
+let latestUrl = ''; // 새 릴리즈 페이지 주소
+let latestAssets = []; // 릴리즈에 올라온 파일 [{ name, url, size, digest }]
 let releaseHint = false;
-const seenFile = () => path.join(app.getPath('userData'), 'release-seen.txt');
-function readSeen() { try { return fs.readFileSync(seenFile(), 'utf8').trim(); } catch (_) { return ''; } }
 function verParts(v) { return String(v || '').replace(/^[^\d]*/, '').split(/[.\-+]/).slice(0, 3).map((x) => parseInt(x, 10) || 0); }
 function isNewer(a, b) { // a 가 b 보다 높은 버전인가
   const x = verParts(a); const y = verParts(b);
   for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); }
   return false;
 }
+function releasePageUrl() { return latestUrl || 'https://github.com/miscellus8/ymlp/releases/latest'; }
+// 받을 파일 고르기: 같은 Electron 버전용 패치 파일(바뀐 부분만, 조용히 설치)이 있으면 그것을, 없으면 전체 설치 파일을 고름
+function pickAsset() {
+  const ev = String((process.versions && process.versions.electron) || '');
+  const patch = latestAssets.find((a) => { const m = /^YTM_Lyrics_Player_Patch_[\w.\-]+_electron-([\d.]+)\.exe$/.exec(a.name); return m && m[1] === ev; });
+  if (patch) return { asset: patch, kind: 'patch' };
+  const full = latestAssets.find((a) => a.name === 'YTM_Lyrics_Player_Setup.exe');
+  return full ? { asset: full, kind: 'full' } : null;
+}
+// 릴리즈 파일 내려받기: 크기와 SHA-256(GitHub 가 알려 줄 때) 확인 후 임시 폴더에 저장. 진행률은 onProgress(받은 바이트, 전체 바이트)
+async function downloadAsset(asset, onProgress, signal) {
+  const dir = path.join(app.getPath('temp'), 'ytm-lyrics-update');
+  try { fs.rmSync(dir, { recursive: true, force: true }); } catch (_) { /* 무시 */ }
+  fs.mkdirSync(dir, { recursive: true });
+  const file = path.join(dir, asset.name);
+  const res = await net.fetch(asset.url, { headers: { Accept: 'application/octet-stream', 'User-Agent': 'YTM-Lyrics-Player' }, signal });
+  if (!res || !res.ok || !res.body) throw new Error('download http');
+  const total = Number(res.headers && res.headers.get && res.headers.get('content-length')) || asset.size || 0;
+  const hash = crypto.createHash('sha256');
+  const out = fs.createWriteStream(file);
+  let werr = null; out.on('error', (e) => { werr = e; }); // 쓰기 오류는 아래에서 던짐 (처리되지 않은 오류 이벤트 방지)
+  let got = 0;
+  try {
+    const reader = res.body.getReader();
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      got += value.length; hash.update(value);
+      if (werr) throw werr;
+      if (!out.write(value)) await new Promise((r) => { out.once('drain', r); out.once('error', r); });
+      onProgress(got, total);
+    }
+    await new Promise((resolve) => out.end(resolve));
+    if (werr) throw werr;
+  } catch (e) { try { out.destroy(); } catch (_) { /* 무시 */ } try { fs.rmSync(file, { force: true }); } catch (_) { /* 무시 */ } throw e; }
+  if (asset.size && got !== asset.size) throw new Error('size mismatch');
+  if (got < 1024) throw new Error('too small');
+  const m = /^sha256:([0-9a-f]{64})$/i.exec(asset.digest || '');
+  if (m && hash.digest('hex').toLowerCase() !== m[1].toLowerCase()) throw new Error('digest mismatch');
+  const fd = fs.openSync(file, 'r'); const head = Buffer.alloc(2); fs.readSync(fd, head, 0, 2, 0); fs.closeSync(fd);
+  if (head.toString('latin1') !== 'MZ') throw new Error('not an exe');
+  return file;
+}
+// 내려받은 설치 파일 실행: 패치 파일은 조용히(/S) 바꾸고 다시 실행해 주며, 전체 설치 파일은 설치 화면을 보여 줌. 실행 뒤 이 프로그램은 종료
+function launchInstaller(file, kind) {
+  return new Promise((resolve, reject) => {
+    let child;
+    try { child = spawn(file, kind === 'patch' ? ['/S'] : [], { detached: true, stdio: 'ignore' }); } catch (e) { reject(e); return; }
+    child.once('error', reject);
+    child.unref();
+    setTimeout(resolve, 600);
+  });
+}
+let notifiedRun = false; // 이번 실행에서 안내 창을 이미 띄웠는가 (끄고 다시 켤 때마다 한 번씩)
+let updateBusy = false;
+// 업데이트 안내 창(플레이어 스타일의 전용 창). [업데이트]를 누르면 같은 창에서 받기 → 설치까지 진행. 창이 닫히면 끝남.
+// 전용 창을 못 만들면 기본 안내 창으로 대신하고, 자동 설치 대신 릴리즈 페이지를 엶
+function askUpdate(nv, cv) {
+  const labels = mt('update.buttons');
+  const fallback = async () => {
+    const parent = mainWin && !mainWin.isDestroyed() && mainWin.isVisible() && !mainWin.isMinimized() ? mainWin : undefined;
+    const r = await dialog.showMessageBox(parent, { type: 'info', title: 'YTM Lyrics Player', buttons: labels, defaultId: 0, cancelId: 1, noLink: true,
+      message: mt('update.msg'), detail: mt('update.new') + ': ' + nv + '\n' + mt('update.cur') + ': ' + cv });
+    if (r && r.response === 0) shell.openExternal(releasePageUrl());
+  };
+  let win = null;
+  try {
+    return new Promise((resolve) => {
+      let done = false; let abort = null; let working = false;
+      const alive = () => !!win && !win.isDestroyed() && !win.webContents.isDestroyed();
+      const state = (st) => { try { if (alive()) win.webContents.send('update:state', Object.assign({ pct: 0 }, st)); } catch (_) { /* 무시 */ } };
+      const finish = () => {
+        if (done) return; done = true;
+        try { if (abort) abort.abort(); } catch (_) { /* 무시 */ }
+        try { ipcMain.removeListener('update:choice', onChoice); } catch (_) { /* 무시 */ }
+        try { if (win && !win.isDestroyed()) win.destroy(); } catch (_) { /* 무시 */ }
+        resolve();
+      };
+      const run = async () => {
+        if (working) return; working = true;
+        const fail = () => { working = false; state({ state: 'error', text: mt('update.fail') }); };
+        try {
+          if (BETA) { // 베타: 실제로 받거나 설치하지 않고 진행 화면만 보여 줌
+            for (let i = 1; i <= 20 && !done && working; i++) { state({ state: 'downloading', text: mt('update.dl'), pct: i * 5, mb: (i * 0.35).toFixed(1) + ' / 7.0 MB' }); await new Promise((r) => setTimeout(r, 150)); }
+            if (done || !working) return;
+            state({ state: 'installing', text: mt('update.beta'), pct: 100 }); await new Promise((r) => setTimeout(r, 1800)); finish(); return;
+          }
+          const pick = app.isPackaged && process.platform === 'win32' ? pickAsset() : null;
+          if (!pick) { shell.openExternal(releasePageUrl()); finish(); return; } // 자동 설치를 할 수 없으면 릴리즈 페이지로
+          abort = typeof AbortController === 'function' ? new AbortController() : { abort() {}, signal: undefined };
+          state({ state: 'downloading', text: mt('update.dl'), pct: 0 });
+          let last = 0;
+          const file = await downloadAsset(pick.asset, (got, total) => {
+            if (!working) return;
+            const now = Date.now(); if (now - last < 120) return; last = now;
+            state({ state: 'downloading', text: mt('update.dl'), pct: total ? Math.min(100, Math.floor(got / total * 100)) : 0, mb: (got / 1048576).toFixed(1) + (total ? ' / ' + (total / 1048576).toFixed(1) : '') + ' MB' });
+          }, abort.signal);
+          if (done || !working) return;
+          state({ state: 'installing', text: mt('update.inst'), pct: 100 });
+          await launchInstaller(file, pick.kind);
+          quitting = true; app.quit();
+        } catch (_) { if (!done && working) fail(); }
+      };
+      const onChoice = (e, c) => {
+        if (!win || !e || e.sender !== win.webContents) return;
+        if (c === 'update') run();
+        else if (c === 'cancel') { working = false; try { if (abort) abort.abort(); } catch (_) { /* 무시 */ } state({ state: 'idle' }); }
+        else if (c === 'page') { shell.openExternal(releasePageUrl()); finish(); }
+        else finish();
+      };
+      const parent = mainWin && !mainWin.isDestroyed() && mainWin.isVisible() && !mainWin.isMinimized() ? mainWin : undefined;
+      win = new BrowserWindow({
+        width: 380, height: 232, show: false, frame: false, resizable: false, minimizable: false, maximizable: false, fullscreenable: false,
+        center: true, alwaysOnTop: true, backgroundColor: '#140607', parent, modal: !!parent, title: 'YTM Lyrics Player',
+        icon: path.join(__dirname, 'assets', 'icon.png'),
+        webPreferences: { preload: path.join(__dirname, 'preload-update.js'), contextIsolation: true, nodeIntegration: false, sandbox: true },
+      });
+      ipcMain.on('update:choice', onChoice);
+      win.setMenuBarVisibility(false);
+      win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+      win.on('closed', () => finish());
+      win.webContents.on('did-finish-load', () => {
+        try {
+          win.webContents.send('update:data', { lang: settings.language, title: mt('update.msg'), newLabel: mt('update.new'), curLabel: mt('update.cur'), newVer: nv, curVer: cv, updateLabel: labels[0], closeLabel: labels[1], cancelLabel: mt('update.cancel'), pageLabel: mt('update.page') });
+          if (!win.isDestroyed()) win.show();
+        } catch (_) { finish(); }
+      });
+      win.webContents.on('did-fail-load', () => finish());
+      win.loadFile(path.join(__dirname, 'renderer', 'update.html'));
+    }).catch(() => fallback()); // 창을 만들다 실패하면 기본 안내 창으로
+  } catch (_) { return fallback(); }
+}
+// 새 릴리즈가 있으면 프로그램을 켤 때마다 안내 창을 한 번 띄움 (닫아도 이번 실행에서는 다시 띄우지 않음).
+// 로그인이 된 사용자에게만 띄우며, 아직 로그인 전이면 로그인될 때까지 30초마다 다시 확인함 (정보/GitHub 깜박임은 로그인과 상관없이 표시)
+let notifyTimer = null;
+async function notifyRelease() {
+  if (!releaseHint || !latestRelease || notifiedRun || updateBusy || quitting) return;
+  if (!(await checkLogin())) {
+    if (!notifyTimer) { notifyTimer = setTimeout(() => { notifyTimer = null; notifyRelease(); }, 30000); if (notifyTimer && notifyTimer.unref) notifyTimer.unref(); }
+    return;
+  }
+  if (!releaseHint || notifiedRun || updateBusy || quitting) return; // 로그인 확인 중에 상황이 바뀐 경우
+  notifiedRun = true; updateBusy = true;
+  try { await askUpdate(latestRelease, app.getVersion()); } catch (_) { /* 무시 */ }
+  updateBusy = false;
+}
 function sendReleaseHint() {
   if (topView && !topView.webContents.isDestroyed()) topView.webContents.send('top:releaseHint', releaseHint);
 }
 function updateReleaseHint() {
-  releaseHint = !!latestRelease && isNewer(latestRelease, app.getVersion()) && readSeen() !== latestRelease;
+  releaseHint = !!latestRelease && isNewer(latestRelease, app.getVersion());
   sendReleaseHint();
 }
 async function checkRelease() {
@@ -174,8 +328,14 @@ async function checkRelease() {
     const res = await net.fetch(RELEASE_API, { headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'YTM-Lyrics-Player' } });
     if (!res.ok) return;
     const j = await res.json();
-    if (j && !j.draft && !j.prerelease && typeof j.tag_name === 'string') latestRelease = j.tag_name;
+    if (j && !j.draft && !j.prerelease && typeof j.tag_name === 'string') {
+      latestRelease = j.tag_name;
+      latestUrl = typeof j.html_url === 'string' && /^https:\/\/github\.com\/miscellus8\/ymlp\/releases\//.test(j.html_url) ? j.html_url : '';
+      latestAssets = Array.isArray(j.assets) ? j.assets.filter((a) => a && typeof a.name === 'string' && typeof a.browser_download_url === 'string' && ASSET_URL_RE.test(a.browser_download_url))
+        .map((a) => ({ name: a.name, url: a.browser_download_url, size: Number(a.size) || 0, digest: typeof a.digest === 'string' ? a.digest : '' })) : [];
+    }
     updateReleaseHint();
+    notifyRelease();
   } catch (_) { /* 오프라인 등은 무시 */ }
   const nt = setTimeout(checkRelease, 6 * 60 * 60 * 1000); if (nt && nt.unref) nt.unref();
 }
@@ -364,20 +524,69 @@ const hasLoginCookie = (cookies) => cookies.some((c) => isGoogleCookie(c) && isA
 // 유튜브 쪽 로그인 쿠키까지 생겼는지 (로그인 후 music.youtube.com으로 이동하면서 만들어짐)
 const hasYoutubeAuth = (cookies) => cookies.some((c) => /(^|\.)youtube\.com$/i.test(String(c.domain || '').replace(/^\./, '')) && isAuthCookie(c));
 
+// ---- 플레이어 스타일 안내 창 ----
+// 업데이트 창과 같은 모양의 확인 창. buttons[0] 이 강조(기본) 버튼. 누른 버튼 번호를 돌려주며, 창을 닫거나 Esc 면 마지막 버튼(취소/닫기) 번호.
+// 전용 창을 만들지 못하면 기본 대화상자로 대신함
+function askStyled(o) {
+  const buttons = o.buttons;
+  const last = buttons.length - 1;
+  const parent = () => (mainWin && !mainWin.isDestroyed() && mainWin.isVisible() && !mainWin.isMinimized() ? mainWin : undefined);
+  const fallback = async () => {
+    const r = await dialog.showMessageBox(parent(), { type: o.warn ? 'warning' : 'info', title: 'YTM Lyrics Player', buttons, defaultId: 0, cancelId: last, noLink: true,
+      message: o.title, detail: [o.detail, o.note].filter(Boolean).join('\n') });
+    return r && Number.isInteger(r.response) ? r.response : last;
+  };
+  let win = null;
+  try {
+    return new Promise((resolve) => {
+      let done = false; let shown = false;
+      const finish = (i) => {
+        if (done) return; done = true;
+        try { ipcMain.removeListener('dlg:choice', onChoice); ipcMain.removeListener('dlg:size', onSize); } catch (_) { /* 무시 */ }
+        try { if (win && !win.isDestroyed()) win.destroy(); } catch (_) { /* 무시 */ }
+        resolve(i);
+      };
+      const showNow = () => { if (shown || done || !win || win.isDestroyed()) return; shown = true; try { win.center(); win.show(); } catch (_) { /* 무시 */ } };
+      const onChoice = (e, i) => { if (win && e && e.sender === win.webContents) finish(Number.isInteger(i) && i >= 0 && i <= last ? i : last); };
+      const onSize = (e, h) => {
+        if (!win || !e || e.sender !== win.webContents || win.isDestroyed()) return;
+        const hh = Math.max(150, Math.min(520, Number(h) || 0));
+        try { win.setContentSize(400, hh); } catch (_) { /* 무시 */ }
+        showNow();
+      };
+      win = new BrowserWindow({
+        width: 400, height: 260, useContentSize: true, show: false, frame: false, resizable: false, minimizable: false, maximizable: false, fullscreenable: false,
+        center: true, alwaysOnTop: true, backgroundColor: '#140607', parent: parent(), modal: !!parent(), title: 'YTM Lyrics Player',
+        icon: path.join(__dirname, 'assets', 'icon.png'),
+        webPreferences: { preload: path.join(__dirname, 'preload-dialog.js'), contextIsolation: true, nodeIntegration: false, sandbox: true },
+      });
+      ipcMain.on('dlg:choice', onChoice); ipcMain.on('dlg:size', onSize);
+      win.setMenuBarVisibility(false);
+      win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+      win.on('closed', () => finish(last));
+      win.webContents.on('did-finish-load', () => {
+        try {
+          win.webContents.send('dlg:data', { lang: settings.language, title: o.title, detail: o.detail || '', note: o.note || '', buttons });
+          const t = setTimeout(showNow, 1500); if (t && t.unref) t.unref(); // 크기 정보가 늦어져도 창은 보이게
+        } catch (_) { finish(last); }
+      });
+      win.webContents.on('did-fail-load', () => finish(last));
+      win.loadFile(path.join(__dirname, 'renderer', 'dialog.html'));
+    }).catch(() => fallback());
+  } catch (_) { return fallback(); }
+}
+
 async function browserLogin() {
   if (loginBusy) return { ok: false, reason: 'busy' };
   const exe = findBrowserExe();
   if (!exe) {
-    if (dialog) dialog.showMessageBox(mainWin, { type: 'warning', message: mt('login.nobrowser'), detail: mt('login.nobrowserDetail') });
+    askStyled({ title: mt('login.nobrowser'), detail: mt('login.nobrowserDetail'), buttons: mt('login.ok'), warn: true }).catch(() => {});
     return { ok: false, reason: 'nobrowser' };
   }
-  if (dialog) {
-    const r = await dialog.showMessageBox(mainWin, {
-      type: 'info', buttons: mt('login.buttons'), defaultId: 0, cancelId: 1,
-      message: mt('login.msg'),
-      detail: mt('login.detail')(path.basename(exe).replace(/\.exe$/i, '')),
-    });
-    if (r && r.response === 1) return { ok: false, reason: 'cancel' };
+  {
+    const parts = mt('login.detail')(path.basename(exe).replace(/\.exe$/i, '')).split('\n'); // 첫 줄은 안내, 나머지는 작은 글씨 참고
+    const r = await askStyled({ title: mt('login.msg'), detail: parts[0], note: parts.slice(1).join('\n'), buttons: mt('login.buttons') });
+    if (r === 1) return { ok: false, reason: 'cancel' };
   }
   loginBusy = true;
   const port = 20000 + Math.floor(Math.random() * 20000);
@@ -1271,7 +1480,6 @@ ipcMain.handle('top:listen', () => ({ total: Math.floor(listen.total), today: li
 const GITHUB_URL = 'https://github.com/miscellus8/ymlp';
 ipcMain.handle('top:github', () => {
   topOpen = false; layout();
-  if (latestRelease) { try { fs.writeFileSync(seenFile(), latestRelease, 'utf8'); } catch (_) { /* 무시 */ } updateReleaseHint(); } // 확인했으니 깜박임 끝
   return shell.openExternal(GITHUB_URL);
 });
 ipcMain.handle('top:releaseHint', () => releaseHint);
@@ -1292,7 +1500,7 @@ app.whenReady().then(async () => {
   buildTray();
   startWatchdog();
   startPolling();
-  setTimeout(checkRelease, 8000); // 시작 직후 한 번, 이후 6시간마다 새 릴리즈 확인
+  setTimeout(checkRelease, 5000); // 시작 5초 뒤 한 번, 이후 6시간마다 새 릴리즈 확인
 
   // 로그인이 안 되어 있으면 처음부터 구글 로그인 화면을 보여주고, 로그인 후 유튜브 뮤직으로 돌아옵니다.
   const loggedIn = await checkLogin();

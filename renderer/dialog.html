@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'">
+<title>YTM Lyrics Player</title>
+<link rel="stylesheet" href="fonts.css">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+  html, body { width: 100%; overflow: hidden; background: #000; font-family: var(--ui-font); color: #fff; }
+  /* 플레이어(미니 창)와 같은 어두운 카드 + 붉은 강조색 (업데이트 창과 같은 모양) */
+  #card { position: relative; width: 100%; padding: 22px 22px 18px; background: linear-gradient(135deg, #2a0d0f 0%, #140607 100%);
+    border: 1px solid rgba(255,255,255,.14); -webkit-app-region: drag; }
+  #accent { position: absolute; left: 0; top: 0; bottom: 0; width: 5px; background: #e61a1a; }
+  #head { display: flex; align-items: center; gap: 14px; }
+  #icon { width: 46px; height: 46px; border-radius: 11px; border: 1px solid rgba(255,255,255,.18); background: #3a1517; flex: none; }
+  #title { font-size: 17px; font-weight: 700; line-height: 1.35; }
+  #body { margin-top: 16px; padding: 12px 14px; border-radius: 10px; background: rgba(0,0,0,.34); border: 1px solid rgba(255,255,255,.1); font-size: 13.5px; line-height: 1.55; color: #e8dcdc; }
+  #note { margin-top: 8px; font-size: 12.5px; color: #b9a3a4; }
+  #body:empty, #note:empty { display: none; }
+  #btns { margin-top: 18px; display: flex; gap: 10px; justify-content: flex-end; -webkit-app-region: no-drag; }
+  button { cursor: pointer; border: 0; border-radius: 22px; padding: 0 22px; height: 36px; font: inherit; font-size: 14px; font-weight: 700; color: #fff; background: rgba(255,255,255,.12); }
+  button:hover { background: rgba(255,255,255,.2); }
+  button.primary { background: #e61a1a; }
+  button.primary:hover { filter: brightness(1.15); background: #e61a1a; }
+  button:focus-visible { outline: 2px solid rgba(255,255,255,.6); outline-offset: 2px; }
+</style>
+</head>
+<body>
+<div id="card">
+  <div id="accent"></div>
+  <div id="head"><img id="icon" src="../assets/icon.png" alt=""><div id="title"></div></div>
+  <div id="body"></div>
+  <div id="note"></div>
+  <div id="btns"></div>
+</div>
+<script src="dialog.js"></script>
+</body>
+</html>

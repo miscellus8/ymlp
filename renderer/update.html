@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'">
+<title>YTM Lyrics Player</title>
+<link rel="stylesheet" href="fonts.css">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #000; font-family: var(--ui-font); color: #fff; }
+  /* 플레이어(미니 창)와 같은 어두운 카드 + 붉은 강조색 */
+  #card { position: relative; width: 100%; height: 100%; padding: 22px 22px 18px; background: linear-gradient(135deg, #2a0d0f 0%, #140607 100%);
+    border: 1px solid rgba(255,255,255,.14); -webkit-app-region: drag; overflow: hidden; }
+  #accent { position: absolute; left: 0; top: 0; bottom: 0; width: 5px; background: #e61a1a; }
+  #head { display: flex; align-items: center; gap: 14px; }
+  #icon { width: 46px; height: 46px; border-radius: 11px; border: 1px solid rgba(255,255,255,.18); background: #3a1517; flex: none; }
+  #title { font-size: 17px; font-weight: 700; line-height: 1.35; }
+  #vers { margin-top: 16px; display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border-radius: 10px; background: rgba(0,0,0,.34); border: 1px solid rgba(255,255,255,.1); font-size: 13.5px; }
+  .row { display: flex; justify-content: space-between; align-items: center; }
+  .row .k { color: #b9a3a4; }
+  .row .v { font-variant-numeric: tabular-nums; font-weight: 700; }
+  #newv { color: #ff5050; }
+  #btns { position: absolute; left: 22px; right: 22px; bottom: 18px; display: flex; gap: 10px; justify-content: flex-end; -webkit-app-region: no-drag; }
+  button { cursor: pointer; border: 0; border-radius: 22px; padding: 0 22px; height: 36px; font: inherit; font-size: 14px; font-weight: 700; color: #fff; }
+  #close, #cancel { background: rgba(255,255,255,.12); }
+  #close:hover, #cancel:hover { background: rgba(255,255,255,.2); }
+  #go, #page { background: #e61a1a; }
+  #go:hover, #page:hover { filter: brightness(1.15); }
+  #status { display: none; margin-top: 16px; padding: 12px 14px; border-radius: 10px; background: rgba(0,0,0,.34); border: 1px solid rgba(255,255,255,.1); font-size: 13px; line-height: 1.45; min-height: 78px; }
+  #stext { color: #e8dcdc; }
+  #bar { margin-top: 10px; height: 6px; border-radius: 3px; background: rgba(255,255,255,.14); overflow: hidden; }
+  #fill { height: 100%; width: 0; background: #e61a1a; transition: width .12s linear; }
+  #smeta { margin-top: 6px; color: #b9a3a4; font-size: 12px; font-variant-numeric: tabular-nums; display: flex; justify-content: space-between; }
+  #status.err #stext { color: #ff8a8a; }
+  #status.err #bar, #status.err #smeta { display: none; }
+  .working #vers { display: none; } .working #status { display: block; }
+  #page, #cancel { display: none; }
+  button:focus-visible { outline: 2px solid rgba(255,255,255,.6); outline-offset: 2px; }
+</style>
+</head>
+<body>
+<div id="card">
+  <div id="accent"></div>
+  <div id="head"><img id="icon" src="../assets/icon.png" alt=""><div id="title">새로운 업데이트가 있습니다.</div></div>
+  <div id="vers">
+    <div class="row"><span class="k" id="kNew">새 버전</span><span class="v" id="newv"></span></div>
+    <div class="row"><span class="k" id="kCur">현재 버전</span><span class="v" id="curv"></span></div>
+  </div>
+  <div id="status"><div id="stext"></div><div id="bar"><div id="fill"></div></div><div id="smeta"><span id="spct"></span><span id="smb"></span></div></div>
+  <div id="btns"><button id="page" type="button">릴리즈 페이지</button><button id="cancel" type="button">취소</button><button id="close" type="button">닫기</button><button id="go" type="button">업데이트</button></div>
+</div>
+<script src="update.js"></script>
+</body>
+</html>
