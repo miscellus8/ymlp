@@ -207,6 +207,8 @@ const TRACK_SCRIPT = `(() => {
       })(),
       p: v ? v.paused : true,
       ad: !!document.querySelector('.ad-showing'),
+      // 검색창에 글자를 입력 중인가 (검색어 제안/검색 결과가 열려 있는 동안 앰비언트 배경을 잠시 끄기 위함)
+      srch: (() => { try { const b = document.querySelector('ytmusic-search-box'); return !!(b && b.matches(':focus-within')); } catch (_) { return false; } })(),
       art: (() => { const a = md && md.artwork; return a && a.length ? (a[a.length - 1].src || '') : ''; })(),
       like: (() => { const r = document.querySelector('ytmusic-player-bar ytmusic-like-button-renderer'); return r ? (r.getAttribute('like-status') || '') : ''; })(),
       shuf: (() => {
@@ -779,6 +781,7 @@ async function applyAmbient(force) {
   // (애니메이션 도중에 화면이 투명하면 홈 화면과 겹쳐 반쯤 잘려 보임)
   let watch = false;
   try { watch = /^\/watch/.test(new URL(ytView.webContents.getURL()).pathname); } catch (_) { /* 주소를 모르면 홈으로 취급 */ }
+  if (watch && lastState && lastState.srch) watch = false; // 재생 화면에서 검색할 때: 배경을 투명하게 만들면 검색어 제안/결과가 표지 위에 겹쳐 안 보이므로, 검색하는 동안은 원래 모양으로
   if (!watch) watchSince = 0;
   else if (!watchSince) watchSince = Date.now();
   const np = watch && Date.now() - watchSince >= NP_DELAY;
@@ -913,6 +916,13 @@ async function dumpDom() {
     for (const r of Array.from(document.querySelectorAll('ytmusic-play-button-renderer')).slice(0, 3)) { const ic = r.querySelector('yt-icon'); const sv = r.querySelector('svg'); const pa = r.querySelector('path');
       out.push({ html: r.outerHTML.replace(/<path[^>]*>/g, '<path/>').slice(0, 900), parent: r.parentElement && r.parentElement.tagName, renderer: css(r), btn: css(r.querySelector('#play-button')), icon: css(ic), svg: css(sv), path: css(pa) }); }
     return { np: document.documentElement.hasAttribute('data-ytl-np'), origVars: window.__ytlOrigVars || null, items: out }; })()`);
+  // 재생 화면에서 검색할 때 검색어 제안/결과가 안 보이는 문제 확인용: 검색창과 주변 요소의 상태·계산된 배경을 기록
+  const search = await execYT(`(() => { try { const b = document.querySelector('ytmusic-search-box'); const lay = document.querySelector('ytmusic-app-layout'); const cs = (e) => { if (!e) return null; const c = getComputedStyle(e); return { bg: c.backgroundColor, bgImg: c.backgroundImage.slice(0, 80), op: c.opacity, vis: c.visibility, disp: c.display, filter: c.filter }; };
+    const at = (x, y) => { const e = document.elementFromPoint(x, y); return e ? e.tagName.toLowerCase() + (e.id ? '#' + e.id : '') + '.' + String(e.className).slice(0, 40) : null; };
+    return { url: location.href, np: document.documentElement.hasAttribute('data-ytl-np'), focusWithin: !!(b && b.matches(':focus-within')), boxAttrs: b ? Array.from(b.attributes).map((a) => a.name + '=' + String(a.value).slice(0, 30)) : null, layoutAttrs: lay ? Array.from(lay.attributes).map((a) => a.name + '=' + String(a.value).slice(0, 30)) : null,
+      pages: Array.from(document.querySelectorAll('ytmusic-search-page, ytmusic-player-page')).map((e) => ({ tag: e.tagName.toLowerCase(), attrs: Array.from(e.attributes).map((a) => a.name + '=' + String(a.value).slice(0, 30)), css: cs(e), rect: (() => { const r = e.getBoundingClientRect(); return [Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)]; })() })),
+      suggest: Array.from(document.querySelectorAll('ytmusic-search-suggestions-section, ytmusic-search-box #suggestion-list, ytmusic-search-box .search-box')).slice(0, 4).map((e) => ({ tag: e.tagName.toLowerCase(), id: e.id, css: cs(e) })),
+      points: [[300, 120], [300, 360], [300, 480]].map(([x, y]) => at(x, y)) }; } catch (e) { return { error: String(e.message || e) }; } })()`);
   // 미니 창의 곡 길이/시간이 어긋날 때 원인 확인용: 여러 출처의 시간·길이·볼륨 값을 한꺼번에 기록
   const timing = await execYT(`(() => { try { const p = document.getElementById('movie_player'); const v = document.querySelector('video'); const pb = document.querySelector('ytmusic-player-bar #progress-bar'); const vs = document.querySelector('ytmusic-player-bar #volume-slider'); const md = navigator.mediaSession && navigator.mediaSession.metadata;
     const f = (fn) => { try { return fn(); } catch (e) { return 'ERR ' + e.message; } };
@@ -924,7 +934,7 @@ async function dumpDom() {
     const o = json ? JSON.parse(json) : {};
     o.main = { env: { version: app.getVersion(), packaged: app.isPackaged, electron: process.versions.electron, node: process.versions.node, dirname: __dirname, pageScriptLen: PAGE_SCRIPT.length, pageScriptError },
       curKey, curTrack, trackD, lastD, refLen: refText ? refText.length : 0, hasRes: !!curRes,
-      options: curRes ? curRes.options.map((x) => x.source) : null, lastFetch, settings, playerBar: bar, playButtons: playBtn, mini: miniInfo(), timing, lastState: lastState ? { title: lastState.title, t: lastState.t, d: lastState.d, p: lastState.p, vol: lastState.vol, muted: lastState.muted, key: lastState.key } : null };
+      options: curRes ? curRes.options.map((x) => x.source) : null, lastFetch, settings, playerBar: bar, playButtons: playBtn, search, mini: miniInfo(), timing, lastState: lastState ? { title: lastState.title, t: lastState.t, d: lastState.d, p: lastState.p, vol: lastState.vol, muted: lastState.muted, key: lastState.key } : null };
     json = JSON.stringify(o, null, 2);
   } catch (_) { /* 원본 그대로 저장 */ }
   // 프로그램이 설치(또는 실행)된 폴더 안의 debug 폴더에 저장. 쓸 수 없는 폴더면 바탕화면의 debug 폴더에 저장
