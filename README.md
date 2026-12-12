@@ -9,7 +9,6 @@
 
 # YTM Lyrics Player
 
----
 
 <a id="korean"></a>
 
@@ -18,8 +17,8 @@
 싱크 가사를 지원하는 윈도우 PC용 유튜브 뮤직 플레이어
 
 ### 업데이트 (1.3.2)
-- 새 버전이 출시되면 프로그램 스타일(어두운 배경 + 빨간 포인트)의 '새로운 업데이트가 있습니다.' 창을 프로그램을 켤 때마다 띄움 (업데이트하지 않고 계속 쓰면 켤 때마다 표시)
-- 자동 업데이트: [업데이트]를 누르면 GitHub 릴리즈의 파일을 받아 스스로 설치 (바뀐 부분만 담은 패치가 있으면 패치를 조용히 설치하고 프로그램을 다시 실행, 없으면 전체 설치 파일 실행). 실패하면 릴리즈 페이지 버튼 표시
+- 새 버전이 출시되면 '새로운 업데이트가 있습니다.' 창을 프로그램 실행 후 5초 뒤에 띄웁니다. [업데이트] 버튼을 누르면 GitHub 릴리즈의 파일을 받아 스스로 업데이트합니다.
+- 처음 로그인할 때 뜨는 '브라우저 창에서 로그인합니다.' 안내 창도 플레이어 스타일로 변경
 - 새 버전이 있는 동안에는 [정보] → [GitHub]가 계속 깜박임 (눌러도 멈추지 않고, 업데이트하면 사라짐)
 - 패치 설치 파일: `make-patch.bat`으로 바뀐 파일(`app.asar`)만 담은 작은 업데이트 파일(`YTM_Lyrics_Player_Patch_<버전>_electron-<Electron 버전>.exe`)을 만들 수 있음 (설정·로그인·청취 시간 기록 유지)
 - 앰비언트 모드에서 재생 화면 검색 시, 검색어 제안과 검색 결과가 표지 위에 겹쳐 보이지 않던 버그 수정
@@ -45,7 +44,7 @@
 - [설정]-[청취 시간]: 이 플레이어로 음악을 들은 누적 시간과 오늘 시간을 표시. 플레이어가 켜져 있고 음원이 재생 중일 때만 집계하며, 일시정지·음소거·볼륨 0·광고 구간에서는 집계하지 않음
 - 가사 탭에서 원하는 싱크 가사를 선택할 수 있음
 - 가사 탭의 새로고침(↻)으로 싱크 가사를 다시 불러올 수 있음
-- 새 버전이 출시되면 프로그램을 켤 때마다 안내 창(업데이트 / 닫기)이 표시되고, [정보]-[GitHub]는 업데이트할 때까지 계속 깜박임 ([업데이트]를 누르면 자동으로 받아 설치)
+- 새 버전이 출시되면 프로그램을 켤 때마다 안내 창(업데이트 / 닫기)이 표시되고(로그인한 경우), [정보]-[GitHub]는 업데이트할 때까지 계속 깜박임 ([업데이트]를 누르면 자동으로 받아 설치)
 
 ### 설치 (1.3.2)
 - 설치 파일(`YTM_Lyrics_Player_Setup.exe`)을 실행하면 설치 경로를 정해 설치합니다.
@@ -81,16 +80,14 @@
 [⬆ 맨 위로](#top)
 
 ---
-
 <a id="english"></a>
-
 ## English
 
 A YouTube Music player for Windows PC with synced lyrics support
 
 ### Updates (1.3.2)
-- When a new version is released, an 'A new update is available.' window in the app's own style (dark background with red accents) is shown every time the app starts (if you keep using an old version, it appears on every launch)
-- Automatic update: [Update] downloads the file from the GitHub release and installs it by itself (if a patch for the same runtime exists, it is installed silently and the app restarts; otherwise the full installer is started). If it fails, a release page button is shown
+- When a new version is released, an 'A new update is available.' window is shown 5 seconds after the program starts. Click [Update] to download the file from the GitHub release and update the program by itself.
+- The 'Signing in with a browser window.' notice shown at the first sign-in now uses the player's style too
 - While a newer version exists, [Info] → [GitHub] keeps blinking (clicking it does not stop it; updating does)
 - Patch installer: `make-patch.bat` builds a small update file (`YTM_Lyrics_Player_Patch_<version>_electron-<runtime version>.exe`) that contains only the changed file (`app.asar`); settings, sign-in and listening time are kept
 - Fixed a bug where, in Ambient mode, search suggestions and search results were hard to see over the cover art when searching from the playback screen
