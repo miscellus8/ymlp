@@ -16,50 +16,44 @@
 
 싱크 가사를 지원하는 윈도우 PC용 유튜브 뮤직 플레이어
 
-### 업데이트 (1.3.2)
+### 업데이트 (1.4.0)
+- 곡마다 싱크 저장: 가사 탭에서 싱크를 맞추면 앞으로 그 곡에 맞게 자동으로 저장되고, 다시 들어도 자동으로 적용
+- [설정]-[싱크 기록] 추가: 저장된 싱크 목록을 확인하고, 선택해서 삭제할 수 있음
+- [설정]-[청취 시간]-[자세히] 추가: 누적 / 최근 30일 / 오늘 들은 시간을 확인할 수 있음 많이 들은 곡(재생 횟수)와 곡을 찾아볼 수 있음
+- [설정]-[종료]가 [시작/종료]로 변경: 윈도우 시작시 자동 실행, 미니 창으로 시작을 선택할 수 있음
+
+#### 이전 업데이트 (1.3.2)
 - 새 버전이 출시되면 '새로운 업데이트가 있습니다.' 창을 프로그램 실행 후 5초 뒤에 띄웁니다. [업데이트] 버튼을 누르면 GitHub 릴리즈의 파일을 받아 스스로 업데이트합니다.
 - 처음 로그인할 때 뜨는 '브라우저 창에서 로그인합니다.' 안내 창도 플레이어 스타일로 변경
 - 새 버전이 있는 동안에는 [정보] → [GitHub]가 계속 깜박임 (눌러도 멈추지 않고, 업데이트하면 사라짐)
 - 패치 설치 파일: `make-patch.bat`으로 바뀐 파일(`app.asar`)만 담은 작은 업데이트 파일(`YTM_Lyrics_Player_Patch_<버전>_electron-<Electron 버전>.exe`)을 만들 수 있음 (설정·로그인·청취 시간 기록 유지)
 - 앰비언트 모드에서 재생 화면 검색 시, 검색어 제안과 검색 결과가 표지 위에 겹쳐 보이지 않던 버그 수정
 
-#### 이전 업데이트 (1.3.0)
-- 설정에 [청취 시간] 추가: 이 플레이어로 음악을 들은 누적 시간과 오늘 시간을 확인할 수 있음
-- 프로그램 종료 및 창을 닫을 때 남아 있던 타이머가 이미 닫힌 창에 접근해 오류가 나던 문제 수정
-- 이전 음원의 가사가 다음 음원의 가사로 넘어오는 버그 수정
-- 미니 창을 다른 모니터로 옮긴 뒤 기존 창을 열면, 처음 창이 있던 모니터에서 열리던 버그 수정
-- 미니 창을 다른 모니터로 옮긴 뒤 작업 표시줄에서 기존 창을 열 때, 기존 모니터에서 열리던 버그 수정
-- 미니 창에서 이전 음원의 길이가 다음 음원의 길이와 합쳐져 비정상적인 길이로 표시되던 버그 수정
-- 미니 창에서 볼륨 조절 기능 추가
-- Ctrl+Shift+D로 디버그 파일을 만들 수 있으며, 좌측 상단 [정보] → [Debug]를 누르면 저장된 폴더가 열림
-- 영어 버전 추가 (플레이어 화면만 영어로 바뀌며, 홈·검색창 등 유튜브 뮤직 화면 자체는 계정 및 브라우저 언어 설정을 따름)
-
 ### 기능
 - 로그인: 프로그램 내 브라우저로 로그인하거나, 우측 상단 [브라우저로 로그인]으로 로그인
-- [설정]-[종료]: 바로 종료(창을 닫으면 즉시 종료), 백그라운드로 이동(창이 닫히고 숨겨진 아이콘으로 이동), 미니 창 활성화(최소화하면 미니 창으로 전환)
+- [설정]-[시작/종료]: 바로 종료(창을 닫으면 즉시 종료), 백그라운드로 이동(창이 닫히고 숨겨진 아이콘으로 이동), 미니 창 활성화(최소화하면 미니 창으로 전환). 윈도우 시작시 자동 실행, 미니 창으로 시작을 선택
 - [설정]-[언어]: 한국어 / English
 - [설정]-[가사]: LRCLIB(베트남 / 싱크 지원), KuGou(중국 / 싱크 지원), LyricFind(캐나다 / 싱크 미지원)
 - [설정]-[앰비언트 모드]: 활성화하면 재생 중인 음원의 표지에 맞춰 배경과 컨트롤바 색상이 바뀜 (홈 화면은 미지원)
 - [설정]-[오버레이]: 활성화하면 미니 창이 항상 다른 프로그램 위에 표시됨
-- [설정]-[청취 시간]: 이 플레이어로 음악을 들은 누적 시간과 오늘 시간을 표시. 플레이어가 켜져 있고 음원이 재생 중일 때만 집계하며, 일시정지·음소거·볼륨 0·광고 구간에서는 집계하지 않음
+- [설정]-[청취 시간]: 이 플레이어로 음악을 들은 누적 시간과 오늘 시간을 표시. 플레이어가 켜져 있고 음원이 재생 중일 때만 집계하며, 일시정지·음소거·볼륨 0·광고 구간에서는 집계하지 않음. [자세히]를 통해 누적 통계를 확인할 수 있음
+- [설정]-[싱크 기록]: 저장된 싱크 목록을 확인하고, 선택해서 삭제할 수 있음
 - 가사 탭에서 원하는 싱크 가사를 선택할 수 있음
 - 가사 탭의 새로고침(↻)으로 싱크 가사를 다시 불러올 수 있음
 - 새 버전이 출시되면 프로그램을 켤 때마다 안내 창(업데이트 / 닫기)이 표시되고(로그인한 경우), [정보]-[GitHub]는 업데이트할 때까지 계속 깜박임 ([업데이트]를 누르면 자동으로 받아 설치)
 
-### 설치 (1.3.2)
+### 설치 (1.4.0)
 - 설치 파일(`YTM_Lyrics_Player_Setup.exe`)을 실행하면 설치 경로를 정해 설치합니다.
 - 삭제 프로그램(`Uninstall YTM Lyrics Player.exe`)이 함께 설치됩니다.
 - 설치 중 '바탕화면 바로가기', '시작 화면에 고정'을 선택할 수 있으며, 설치가 끝나면 바로 실행할 수 있습니다.
 - 이전 버전을 쓰고 있다면 작은 패치 파일(`YTM_Lyrics_Player_Patch_<버전>_electron-<Electron 버전>.exe`)로 바뀐 부분만 업데이트할 수도 있습니다. 설치된 폴더를 자동으로 찾으며, 직접 실행할 때는 먼저 프로그램을 종료하세요. (프로그램의 [업데이트] 버튼은 이 과정을 자동으로 합니다.) 프로그램 구성(Electron)이 바뀐 버전에서는 전체 설치 파일을 사용하세요.
 
-### 삭제 (1.3.2)
+### 삭제 (1.4.0)
 - Windows 설정 → 앱 → 설치된 앱 → YTM Lyrics Player → 제거
 - Windows 설정(또는 제어판)에서 삭제하면, 저장된 데이터(설정·청취 시간 기록 등)를 함께 삭제할지 선택할 수 있습니다.
 
-### 알려진 버그 (1.3.2)
+### 알려진 버그 (1.4.0)
 - 현재 확인된 버그: 없음
-- 1.3.2에서 수정된 버그
-  - 앰비언트 모드에서 재생 화면 검색 시 검색어 제안과 결과가 보이지 않던 문제. 검색창에 커서가 있는 동안에는 앰비언트 배경이 잠시 꺼지고, 검색창을 벗어나면 다시 적용됩니다.
 
 ### 공개 제한사항
 - 곡 정보는 유튜브 뮤직 화면의 재생 정보를 읽어 오므로, 유튜브 쪽 구조가 바뀌면 `main.js`의 스크립트 수정이 필요할 수 있습니다.
@@ -85,50 +79,44 @@
 
 A YouTube Music player for Windows PC with synced lyrics support
 
-### Updates (1.3.2)
+### Updates (1.4.0)
+- Per-song sync memory: when you adjust the sync in the Lyrics tab, it is saved for that song from then on and applied automatically when you play it again
+- Added [Settings]-[Sync history]: view the saved syncs and delete the ones you select
+- Added [Settings]-[Listening time]-[Details]: see your Total / Last 30 days / Today listening time, and browse your most-played songs (play counts) and search for songs
+- [Settings]-[Exit] is now [Start / Exit]: choose to launch at Windows startup and to start in the mini window
+
+#### Previous updates (1.3.2)
 - When a new version is released, an 'A new update is available.' window is shown 5 seconds after the program starts. Click [Update] to download the file from the GitHub release and update the program by itself.
 - The 'Signing in with a browser window.' notice shown at the first sign-in now uses the player's style too
 - While a newer version exists, [Info] → [GitHub] keeps blinking (clicking it does not stop it; updating does)
 - Patch installer: `make-patch.bat` builds a small update file (`YTM_Lyrics_Player_Patch_<version>_electron-<runtime version>.exe`) that contains only the changed file (`app.asar`); settings, sign-in and listening time are kept
 - Fixed a bug where, in Ambient mode, search suggestions and search results were hard to see over the cover art when searching from the playback screen
 
-#### Previous updates (1.3.0)
-- Added [Listening time] to Settings: shows how long you have listened to music with this player, in total and today
-- Fixed an error caused by leftover timers accessing an already closed window when exiting the program or closing the window
-- Fixed a bug where the lyrics of the previous track carried over to the next track
-- Fixed a bug where, after moving the mini window to another monitor and opening the main window, it opened on the monitor where it originally was
-- Fixed a bug where, after moving the mini window to another monitor and opening the main window from the taskbar, it opened on the original monitor
-- Fixed a bug in the mini window where the previous track's length was added to the next track's length, showing an abnormal duration
-- Added volume control to the mini window
-- Press Ctrl+Shift+D to create a debug file. Click [Info] → [Debug] at the top left to open the folder where debug files are saved
-- Added an English version (only the player's own UI changes; the YouTube Music screen itself, such as Home and Search, follows your account and browser language settings)
-
 ### Features
 - Sign in: sign in with the in-app browser, or use [Sign in with browser] at the top right
-- [Settings]-[Exit]: Quit immediately (closing the window exits at once), Move to background (the window closes and the app moves to the hidden icons area), Enable mini window (minimizing switches to the mini window)
+- [Settings]-[Start / Exit]: Quit immediately (closing the window exits at once), Move to background (the window closes and the app moves to the hidden icons area), Enable mini window (minimizing switches to the mini window). You can also choose to launch at Windows startup and to start in the mini window
 - [Settings]-[Language]: 한국어 / English
 - [Settings]-[Lyrics]: LRCLIB (Vietnam / synced supported), KuGou (China / synced supported), LyricFind (Canada / synced not supported)
 - [Settings]-[Ambient mode]: When enabled, the background and control bar colors change to match the cover art of the track that is playing (the Home screen is not supported)
 - [Settings]-[Overlay]: When enabled, the mini window always stays on top of other programs
-- [Settings]-[Listening time]: Shows how long you have listened to music with this player, in total and today. Time is counted only while the player is running and music is playing; paused, muted, volume 0 and ad segments are not counted
+- [Settings]-[Listening time]: Shows how long you have listened to music with this player, in total and today. Time is counted only while the player is running and music is playing; paused, muted, volume 0 and ad segments are not counted. Click [Details] to see cumulative statistics
+- [Settings]-[Sync history]: View the list of saved syncs and delete the ones you select
 - You can choose which synced lyrics to use from within the Lyrics tab
 - You can reload synced lyrics with the refresh button (↻) in the Lyrics tab
-- When a new version is released, an update window (Update / Close) is shown every time the app starts, and [Info]-[GitHub] keeps blinking until you update ([Update] downloads and installs automatically)
+- When a new version is released, an update window (Update / Close) is shown every time the app starts (if you are signed in), and [Info]-[GitHub] keeps blinking until you update ([Update] downloads and installs automatically)
 
-### Installation (1.3.2)
+### Installation (1.4.0)
 - Run the installer (`YTM_Lyrics_Player_Setup.exe`) and choose an install location.
 - An uninstaller (`Uninstall YTM Lyrics Player.exe`) is installed along with the app.
 - During installation you can choose "Desktop shortcut" and "Pin to Start", and you can launch the app right after installation finishes.
 - If you already use an older version, you can update only the changed part with the small patch file (`YTM_Lyrics_Player_Patch_<version>_electron-<runtime version>.exe`). It finds the installed folder automatically; quit the app first when running it by hand. (The in-app [Update] button does all of this for you.) When the app's runtime (Electron) changes, use the full installer instead.
 
-### Uninstallation (1.3.2)
+### Uninstallation (1.4.0)
 - Windows Settings → Apps → Installed apps → YTM Lyrics Player → Uninstall
 - When you uninstall from Windows Settings (or Control Panel), you can choose whether to delete saved data (settings, listening time records, etc.) as well.
 
-### Known bugs (1.3.2)
+### Known bugs (1.4.0)
 - Currently known bugs: none
-- Bugs fixed in 1.3.2
-  - In Ambient mode, search suggestions and results were not visible when searching from the playback screen. While the cursor is in the search box, the Ambient background is turned off temporarily, and it is applied again when you leave the search box.
 
 ### Limitations
 - Track information is read from the playback info on the YouTube Music screen, so the scripts in `main.js` may need to be updated if YouTube changes its page structure.
