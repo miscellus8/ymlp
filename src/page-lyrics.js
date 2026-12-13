@@ -19,7 +19,8 @@
     box: null, lineEls: [], userScrollAt: 0, needRecenter: false, offEl: null,
     suspended: false, // 사용자가 가사가 아닌 탭을 눌렀을 때
     sentFor: null, sentAt: 0, sendCount: 0, localD: null, burstUntil: 0, lastTickAt: 0, lyricsClickAt: 0, curText: null, prevText: null, keyAt: 0, // 유튜브 가사 텍스트를 메인에 보낸 곡 / 낡은 텍스트 방지용
-    lastKey: null, // 곡이 바뀌면 싱크 보정을 0으로 되돌리기 위한 기록
+    lastKey: null, // 곡이 바뀌면 싱크 보정을 곡별 저장값(없으면 0)으로 맞추기 위한 기록
+    syncKey: null, // 저장된 싱크 보정을 적용해 둔 곡 (메인이 window.__ytlSyncMap = { 곡키: 초 } 로 알려줌)
   };
 
   // 가사 바 문구 (설정 → 언어). 메인이 window.__ytlLang 으로 알려줌: 'ko' | 'en'
@@ -279,10 +280,29 @@
   if (typeof requestAnimationFrame === 'function') requestAnimationFrame(frame);
 
   const fmtOff = () => (S.offset > 0 ? '+' : '') + S.offset.toFixed(1) + 's';
-  function setOffset(v) {
+  // 곡별로 저장된 싱크 보정(초). 없으면 0
+  // 같은 영상(video_id)이면 가수/제목 표기가 달라져도(예: 빅뱅 / BIGBANG) 같은 곡으로 봄
+  const vidOf = (k) => { const v = String(k || '').split('|')[0]; return v.length >= 5 ? v : ''; };
+  const savedOf = (k) => {
+    const m = window.__ytlSyncMap; if (!m || !k) return 0;
+    let v = m[k];
+    if (typeof v !== 'number') { const vid = vidOf(k); if (vid) { for (const kk of Object.keys(m)) if (vidOf(kk) === vid) { v = m[kk]; break; } } }
+    return typeof v === 'number' && isFinite(v) ? v : 0;
+  };
+  // user=true: 사용자가 −/+ 로 직접 바꾼 경우 → 이 곡의 싱크 보정으로 저장 (0.0s 로 되돌리면 저장값을 지움)
+  function setOffset(v, user) {
     S.offset = Math.round(v * 10) / 10;
     if (S.offEl) S.offEl.textContent = fmtOff();
     highlight(true);
+    if (!user) return;
+    try {
+      const key = trackKey();
+      const md = navigator.mediaSession && navigator.mediaSession.metadata;
+      const m = window.__ytlSyncMap || (window.__ytlSyncMap = {});
+      const vid = vidOf(key); if (vid) for (const kk of Object.keys(m)) if (kk !== key && vidOf(kk) === vid) delete m[kk];
+      if (S.offset === 0) delete m[key]; else m[key] = S.offset;
+      send({ type: 'syncSave', key, offset: S.offset, title: md ? String(md.title || '') : '', artist: md ? String(md.artist || '') : '' });
+    } catch (_) { /* 무시 */ }
   }
 
   function mk(cls, text, title, fn) {
@@ -348,8 +368,8 @@
     const off = document.createElement('span');
     S.offEl = document.createElement('span');
     S.offEl.textContent = fmtOff();
-    off.append(L().sync, mk('ytl-btn', '−', L().earlier, () => setOffset(S.offset - 0.5)), ' ', S.offEl, ' ',
-      mk('ytl-btn', '+', L().later, () => setOffset(S.offset + 0.5)));
+    off.append(L().sync, mk('ytl-btn', '−', L().earlier, () => setOffset(S.offset - 0.5, true)), ' ', S.offEl, ' ',
+      mk('ytl-btn', '+', L().later, () => setOffset(S.offset + 0.5, true)));
     bar.append(src, off);
     box.appendChild(bar);
     if (mode === 'bar') return; // 유튜브 뮤직 가사는 그대로 두고 상단 버튼 줄만 표시
@@ -419,13 +439,18 @@
     S.lastTickAt = Date.now();
     try {
       const nowKey = trackKey();
-      if (nowKey !== S.lastKey) { // 다음 곡으로 넘어가면 싱크 보정을 0.0s로
+      if (nowKey !== S.lastKey) { // 다음 곡으로 넘어가면 싱크 보정을 그 곡에 저장된 값으로 (저장된 게 없으면 0.0s)
         S.lastKey = nowKey;
         S.keyAt = Date.now();
         S.sendCount = 0;
         S.prevText = S.curText || S.prevText;
         S.curText = null;
-        S.offset = 0;
+        S.syncKey = nowKey;
+        S.offset = savedOf(nowKey);
+        if (S.offEl) S.offEl.textContent = fmtOff();
+      } else if (nowKey && nowKey !== S.syncKey) { // 새 곡 재생 신호 뒤에도 같은 규칙으로 맞춤
+        S.syncKey = nowKey;
+        S.offset = savedOf(nowKey);
         if (S.offEl) S.offEl.textContent = fmtOff();
       }
       let d = S.data;
@@ -507,6 +532,7 @@
     if (!e.target || e.target.tagName !== 'VIDEO') return;
     S.data = null;
     S.offset = 0;
+    S.syncKey = null; // 다음 확인 때 현재 곡의 저장된 싱크 보정을 다시 적용
     unmount();
     send({ type: 'reset' });
   };

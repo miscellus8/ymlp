@@ -14,6 +14,8 @@
   .pop { position: fixed; z-index: 2; box-sizing: border-box; padding: 4px; border: 1px solid rgba(255,255,255,.22); border-radius: 10px; background: rgba(24,24,24,.98); box-shadow: 0 8px 28px rgba(0,0,0,.65); }
   .item { display: flex; align-items: flex-start; gap: 10px; min-height: 32px; line-height: 18px; padding: 7px 12px; border-radius: 6px; cursor: pointer; text-align: left; box-sizing: border-box; }
   .item:hover, .item.on { background: rgba(255,255,255,.16); }
+  .item.dis { opacity: .38; cursor: default; }
+  .item.dis:hover { background: none; }
   .item .grow { flex: 1; }
   .item .arrow { width: 8px; height: 8px; border-top: 1.6px solid #fff; border-right: 1.6px solid #fff; transform: rotate(45deg); margin: 5px 4px 0 0; flex: none; }
   .item.acc .arrow { transform: rotate(135deg); }

@@ -10,6 +10,9 @@ function buildSubmenus() {
       label: tr('close.label'),
       key: 'closeBehavior',
       opts: [
+        { check: 'autoStart', label: tr('start.auto') }, // 윈도우가 시작되면 자동으로 실행
+        { check: 'startMini', label: tr('start.mini'), needs: 'autoStart' }, // 자동 실행이 켜져 있을 때만 바꿀 수 있음
+        { sep: true },
         { id: 'quit', label: tr('close.quit') },
         { id: 'tray', label: tr('close.tray') },
         { sep: true },
@@ -26,7 +29,7 @@ function buildSubmenus() {
     },
     ambient: { label: tr('ambient.label'), key: 'ambient', opts: onOff },
     overlay: { label: tr('overlay.label'), desc: tr('overlay.desc'), key: 'overlay', opts: onOff },
-    time: { label: tr('time.label'), desc: tr('time.desc'), opts: [{ time: 'total', label: tr('time.total') }, { time: 'today', label: tr('time.today') }] },
+    time: { label: tr('time.label'), desc: tr('time.desc'), opts: [{ time: 'total', label: tr('time.total') }, { time: 'today', label: tr('time.today') }, { sep: true }, { action: 'stats', label: tr('time.more') }] },
     lyrics: {
       label: tr('lyrics.label'),
       key: 'preferredSource',
@@ -97,24 +100,33 @@ function subContent(def) {
       frag.append(row);
       continue;
     }
+    if (o.action) { // 눌러서 창을 여는 항목 (예: 청취 통계 '자세히')
+      const row = el('div', 'item'); row.append(el('div', 'txt grow', o.label));
+      row.addEventListener('click', async (e) => { e.stopPropagation(); await setOpen(null); window.topApi.stats(); });
+      frag.append(row); continue;
+    }
     if (o.check) {
-      const row = el('div', 'item' + (settings[o.check] ? ' sel' : '')); // 다른 항목과 같은 모양(켜지면 채워진 네모)
+      const off = !!o.needs && !settings[o.needs]; // 선행 옵션이 꺼져 있으면 흐리게 표시하고 누를 수 없음
+      const row = el('div', 'item' + (settings[o.check] ? ' sel' : '') + (off ? ' dis' : '')); // 다른 항목과 같은 모양(켜지면 채워진 네모)
       row.append(el('span', 'radio'), el('div', 'txt', o.label));
       row.addEventListener('click', async (e) => {
         e.stopPropagation();
+        if (off) return;
         settings = await window.topApi.set({ [o.check]: !settings[o.check] });
         render();
       });
       frag.append(row);
       continue;
     }
-    const row = el('div', 'item' + (!!settings[def.key] === o.id || settings[def.key] === o.id ? ' sel' : ''));
+    const lockLang = def.key === 'language' && !!settings.langLocked; // 싱크 기록/청취 통계 창이 열려 있으면 언어 변경 불가
+    const row = el('div', 'item' + (!!settings[def.key] === o.id || settings[def.key] === o.id ? ' sel' : '') + (lockLang ? ' dis' : ''));
     const txt = el('div', 'txt');
     txt.append(document.createTextNode(o.label));
     if (o.sub) txt.append(el('div', 'sub', o.sub));
     row.append(el('span', 'radio'), txt);
     row.addEventListener('click', async (e) => {
       e.stopPropagation();
+      if (lockLang) return;
       settings = await window.topApi.set({ [def.key]: o.id });
       if (def.key === 'language') applyLang();
       render();
@@ -171,6 +183,12 @@ function render() {
       menu.append(box);
     }
   }
+  const sy = el('div', 'item'); // 곡마다 저장된 싱크 기록 목록
+  sy.append(el('span', 'grow', tr('sync.menu')));
+  sy.title = tr('sync.title');
+  sy.addEventListener('click', async (e) => { e.stopPropagation(); await setOpen(null); window.topApi.sync(); });
+  if (fly) sy.addEventListener('mouseenter', () => { if (openSub) { openSub = null; render(); } });
+  menu.append(sy);
   menu.append(el('hr'));
   const rl = el('div', 'item');
   rl.append(el('span', 'grow', tr('reload')));
@@ -221,6 +239,7 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && open) se
 window.addEventListener('resize', () => { if (open) render(); });
 
 // 우측 최상단 로딩 표시: 싱크 가사를 불러오는 동안(자동 재시도 포함) 돌아갑니다.
+if (window.topApi.onCloseMenu) window.topApi.onCloseMenu(() => { if (open) setOpen(null); }); // 다른 창(싱크 기록/청취 통계)이 열리거나 닫히면 메뉴도 닫음
 if (window.topApi.onLoading) window.topApi.onLoading((on) => { $('spin').hidden = !on; });
 
 // 로그인 화면일 때만 보이는 "브라우저로 로그인" 버튼 (구글이 앱 안 로그인을 막는 경우 대비)

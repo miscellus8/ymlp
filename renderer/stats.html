@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'">
+<title>YTM Lyrics Player</title>
+<link rel="stylesheet" href="fonts.css">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #000; font-family: var(--ui-font); color: #fff; }
+  #card { position: relative; width: 100%; height: 100%; display: flex; flex-direction: column; padding: 28px 22px 16px 26px;
+    background: linear-gradient(135deg, #2a0d0f 0%, #140607 100%); border: 1px solid rgba(255,255,255,.14); }
+  #accent { position: absolute; left: 0; top: 0; bottom: 0; width: 5px; background: #e61a1a; }
+  #grab { position: absolute; left: 5px; right: 0; top: 0; height: 22px; -webkit-app-region: drag; cursor: move; display: flex; align-items: center; justify-content: center; background: rgba(255,255,255,.05); border-bottom: 1px solid rgba(255,255,255,.08); }
+  #grab i { width: 36px; height: 4px; border-radius: 2px; background: rgba(255,255,255,.28); }
+  #head { display: flex; align-items: center; gap: 12px; margin-top: 8px; flex: none; }
+  #icon { width: 38px; height: 38px; border-radius: 10px; border: 1px solid rgba(255,255,255,.18); background: #3a1517; flex: none; }
+  #title { font-size: 17px; font-weight: 700; }
+  #sum { margin-top: 14px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; flex: none; }
+  .tile { padding: 12px 14px; border-radius: 10px; background: rgba(0,0,0,.34); border: 1px solid rgba(255,255,255,.1); }
+  .tile .k { font-size: 12px; color: #b9a3a4; }
+  .tile .v { margin-top: 4px; font-size: 19px; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .panel { margin-top: 12px; padding: 14px 16px; border-radius: 10px; background: rgba(0,0,0,.34); border: 1px solid rgba(255,255,255,.1); flex: none; }
+  .ph { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+  .ph .n { font-size: 14px; font-weight: 700; }
+  #seg { display: flex; padding: 3px; gap: 2px; border-radius: 16px; background: rgba(0,0,0,.34); border: 1px solid rgba(255,255,255,.16); }
+  #seg button { cursor: pointer; border: 0; border-radius: 13px; padding: 0 12px; height: 24px; font: inherit; font-size: 12px; font-weight: 700; color: #cdb9ba; background: transparent; }
+  #seg button.on { background: #e61a1a; color: #fff; }
+  #chart { position: relative; height: 140px; display: flex; align-items: flex-end; gap: 6px; padding-top: 18px; border-bottom: 1px solid rgba(255,255,255,.14); }
+  .col { flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; position: relative; }
+  .bar { width: 100%; max-width: 40px; min-height: 2px; border-radius: 5px 5px 0 0; background: rgba(255,120,120,.5); }
+  .col.today .bar { background: #e61a1a; }
+  .col .val { font-size: 10.5px; color: #d9c7c8; margin-bottom: 3px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  #axis { display: flex; gap: 6px; margin-top: 6px; height: 36px; }
+  #axis span { flex: 1; min-width: 0; text-align: center; font-size: 11.5px; color: #b9a3a4; white-space: nowrap; overflow: visible; position: relative; height: 36px; }
+  #axis span small { display: block; font-size: 9.5px; color: #8f7b7c; margin-top: 1px; font-variant-numeric: tabular-nums; }
+  #axis span.today small { color: #d9c7c8; }
+  #chart.many .col .val { visibility: hidden; position: absolute; left: 50%; transform: translateX(-50%); bottom: 0; margin: 0; padding: 1px 5px; border-radius: 4px; background: rgba(0,0,0,.6); z-index: 3; }
+  #chart.many .col:hover .val { visibility: visible; }
+  #axis span b { position: absolute; left: 50%; transform: translateX(-50%); font-weight: inherit; }
+  #axis span.today { color: #fff; font-weight: 700; }
+.trk { display: flex; align-items: center; gap: 12px; padding: 9px 4px; border-top: 1px solid rgba(255,255,255,.07); }
+  .trk:first-child { border-top: 0; }
+  .trk .no { width: 20px; font-size: 13px; color: #b9a3a4; text-align: center; flex: none; font-variant-numeric: tabular-nums; }
+  .trk .nm { flex: 1; min-width: 0; font-size: 14px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .trk .nm small { display: block; font-weight: 400; color: #b9a3a4; font-size: 12px; margin-top: 1px; overflow: hidden; text-overflow: ellipsis; }
+  .trk .tm { flex: none; min-width: 52px; text-align: center; padding: 3px 10px; border-radius: 12px; background: rgba(255,255,255,.1); color: #ffd0b8; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  #tracks { min-height: 150px; max-height: 190px; overflow-y: auto; }
+  #tracks::-webkit-scrollbar { width: 6px; } #tracks::-webkit-scrollbar-thumb { background: rgba(255,255,255,.2); border-radius: 3px; }
+  #tsearch { width: 190px; height: 30px; border-radius: 15px; border: 1px solid rgba(255,255,255,.16); background: rgba(0,0,0,.34); color: #fff; padding: 0 14px; font: inherit; font-size: 12.5px; outline: none; user-select: text; }
+  #tsearch::placeholder { color: #9d8889; } #tsearch:focus { border-color: rgba(255,255,255,.5); }
+  #empty { height: 150px; display: flex; align-items: center; justify-content: center; text-align: center; }
+  #empty { font-size: 13px; color: #b9a3a4; }
+  #note { margin-top: 10px; font-size: 11.5px; color: #9d8889; line-height: 1.5; flex: none; }
+  #btns { margin-top: auto; padding-top: 10px; display: flex; justify-content: flex-end; flex: none; }
+  #btns button { cursor: pointer; border: 0; border-radius: 22px; padding: 0 24px; height: 36px; font: inherit; font-size: 14px; font-weight: 700; color: #fff; background: #e61a1a; }
+  #btns button:hover { filter: brightness(1.15); }
+</style>
+</head>
+<body>
+<div id="card">
+  <div id="accent"></div>
+  <div id="grab"><i></i></div>
+  <div id="head"><img id="icon" src="../assets/icon.png" alt=""><div id="title"></div></div>
+  <div id="sum"></div>
+  <div class="panel"><div class="ph"><div class="n" id="cn"></div><div id="seg"><button type="button" data-n="7"></button><button type="button" data-n="30"></button></div></div><div id="chart"></div><div id="axis"></div></div>
+  <div class="panel"><div class="ph"><div class="n" id="tn"></div><input id="tsearch" type="text" autocomplete="off" spellcheck="false"></div><div id="tracks"></div></div>
+  <div id="note"></div>
+  <div id="btns"><button id="close" type="button"></button></div>
+</div>
+<script src="aliases.js"></script>
+<script src="match.js"></script>
+<script src="stats.js"></script>
+</body>
+</html>
