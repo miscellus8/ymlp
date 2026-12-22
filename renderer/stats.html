@@ -21,10 +21,10 @@
   .tile .k { font-size: 12px; color: #b9a3a4; }
   .tile .v { margin-top: 4px; font-size: 19px; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .panel { margin-top: 12px; padding: 14px 16px; border-radius: 10px; background: rgba(0,0,0,.34); border: 1px solid rgba(255,255,255,.1); flex: none; }
-  .ph { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
-  .ph .n { font-size: 14px; font-weight: 700; }
+  .ph { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+  .ph .n { font-size: 14px; font-weight: 700; white-space: nowrap; }
   #seg { display: flex; padding: 3px; gap: 2px; border-radius: 16px; background: rgba(0,0,0,.34); border: 1px solid rgba(255,255,255,.16); }
-  #seg button { cursor: pointer; border: 0; border-radius: 13px; padding: 0 12px; height: 24px; font: inherit; font-size: 12px; font-weight: 700; color: #cdb9ba; background: transparent; }
+  #seg button { cursor: pointer; border: 0; border-radius: 13px; padding: 0 9px; white-space: nowrap; height: 24px; font: inherit; font-size: 12px; font-weight: 700; color: #cdb9ba; background: transparent; }
   #seg button.on { background: #e61a1a; color: #fff; }
   #chart { position: relative; height: 140px; display: flex; align-items: flex-end; gap: 6px; padding-top: 18px; border-bottom: 1px solid rgba(255,255,255,.14); }
   .col { flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; position: relative; }
@@ -39,17 +39,18 @@
   #chart.many .col:hover .val { visibility: visible; }
   #axis span b { position: absolute; left: 50%; transform: translateX(-50%); font-weight: inherit; }
   #axis span.today { color: #fff; font-weight: 700; }
-.trk { display: flex; align-items: center; gap: 12px; padding: 9px 4px; border-top: 1px solid rgba(255,255,255,.07); }
+.trk { display: flex; align-items: center; gap: 12px; padding: 0 4px; height: 56px; box-sizing: border-box; border-top: 1px solid rgba(255,255,255,.07); scroll-snap-align: start; }
   .trk:first-child { border-top: 0; }
   .trk .no { width: 20px; font-size: 13px; color: #b9a3a4; text-align: center; flex: none; font-variant-numeric: tabular-nums; }
   .trk .nm { flex: 1; min-width: 0; font-size: 14px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .trk .nm small { display: block; font-weight: 400; color: #b9a3a4; font-size: 12px; margin-top: 1px; overflow: hidden; text-overflow: ellipsis; }
   .trk .tm { flex: none; min-width: 52px; text-align: center; padding: 3px 10px; border-radius: 12px; background: rgba(255,255,255,.1); color: #ffd0b8; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
-  #tracks { min-height: 150px; max-height: 190px; overflow-y: auto; }
-  #tracks::-webkit-scrollbar { width: 6px; } #tracks::-webkit-scrollbar-thumb { background: rgba(255,255,255,.2); border-radius: 3px; }
-  #tsearch { width: 190px; height: 30px; border-radius: 15px; border: 1px solid rgba(255,255,255,.16); background: rgba(0,0,0,.34); color: #fff; padding: 0 14px; font: inherit; font-size: 12.5px; outline: none; user-select: text; }
+  #tracks { height: 168px; overflow-y: auto; overscroll-behavior: contain; } /* 3곡 높이. 나머지는 스크롤로 확인 */
+  #tracks::-webkit-scrollbar { width: 8px; } #tracks::-webkit-scrollbar-track { background: rgba(255,255,255,.05); border-radius: 4px; }
+  #tracks::-webkit-scrollbar-thumb { background: rgba(255,255,255,.26); border-radius: 4px; } #tracks::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,.4); }
+  #tsearch { width: 138px; flex: none; height: 30px; border-radius: 15px; border: 1px solid rgba(255,255,255,.16); background: rgba(0,0,0,.34); color: #fff; padding: 0 14px; font: inherit; font-size: 12.5px; outline: none; user-select: text; }
   #tsearch::placeholder { color: #9d8889; } #tsearch:focus { border-color: rgba(255,255,255,.5); }
-  #empty { height: 150px; display: flex; align-items: center; justify-content: center; text-align: center; }
+  #empty { height: 168px; display: flex; align-items: center; justify-content: center; text-align: center; }
   #empty { font-size: 13px; color: #b9a3a4; }
   #note { margin-top: 10px; font-size: 11.5px; color: #9d8889; line-height: 1.5; flex: none; }
   #btns { margin-top: auto; padding-top: 10px; display: flex; justify-content: flex-end; flex: none; }
@@ -63,7 +64,7 @@
   <div id="grab"><i></i></div>
   <div id="head"><img id="icon" src="../assets/icon.png" alt=""><div id="title"></div></div>
   <div id="sum"></div>
-  <div class="panel"><div class="ph"><div class="n" id="cn"></div><div id="seg"><button type="button" data-n="7"></button><button type="button" data-n="30"></button></div></div><div id="chart"></div><div id="axis"></div></div>
+  <div class="panel"><div class="ph"><div class="n" id="cn"></div><div id="seg"><button type="button" data-n="7"></button><button type="button" data-n="30"></button><button type="button" data-n="w"></button><button type="button" data-n="m"></button></div></div><div id="chart"></div><div id="axis"></div></div>
   <div class="panel"><div class="ph"><div class="n" id="tn"></div><input id="tsearch" type="text" autocomplete="off" spellcheck="false"></div><div id="tracks"></div></div>
   <div id="note"></div>
   <div id="btns"><button id="close" type="button"></button></div>

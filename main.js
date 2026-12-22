@@ -290,7 +290,10 @@ function loadListen() {
     if (isFinite(j.total) && j.total >= 0) listen.total = j.total;
     if (typeof j.day === 'string' && isFinite(j.today) && j.today >= 0) { listen.day = j.day; listen.today = j.today; }
     if (j.days && typeof j.days === 'object') for (const [d, v] of Object.entries(j.days)) if (/^\d{4}-\d{2}-\d{2}$/.test(d) && isFinite(v) && v > 0) listen.days[d] = v;
-    if (j.plays && typeof j.plays === 'object') for (const [k, v] of Object.entries(j.plays)) if (v && isFinite(v.c) && v.c > 0) listen.plays[k] = { t: String(v.t || '').slice(0, 200), a: String(v.a || '').slice(0, 200), c: Math.floor(v.c), at: Number(v.at) || 0 };
+    if (j.plays && typeof j.plays === 'object') for (const [k, v] of Object.entries(j.plays)) if (v && isFinite(v.c) && v.c > 0) {
+      const p = { t: String(v.t || '').slice(0, 200), a: String(v.a || '').slice(0, 200), c: Math.floor(v.c), at: Number(v.at) || 0 };
+      listen.plays[k] = p;
+    }
     if (listen.day && listen.today > 0 && !listen.days[listen.day]) listen.days[listen.day] = listen.today; // 이전 버전에서 모은 오늘 기록 이어받기
   } catch (_) { /* 처음이면 0 */ }
 }
@@ -298,7 +301,7 @@ function saveListen() {
   if (!listenDirty) return;
   try {
     fs.mkdirSync(path.dirname(listenFile()), { recursive: true });
-    const dk = Object.keys(listen.days).sort(); for (const d of dk.slice(0, Math.max(0, dk.length - 400))) delete listen.days[d]; // 최근 400일만
+    const dk = Object.keys(listen.days).sort(); for (const d of dk.slice(0, Math.max(0, dk.length - 400))) delete listen.days[d]; // 최근 약 400일
     const tk = Object.entries(listen.plays).sort((a, b) => b[1].c - a[1].c || b[1].at - a[1].at); for (const [k] of tk.slice(3000)) delete listen.plays[k]; // 최대 3000곡
     const rd = {}; for (const [d, v] of Object.entries(listen.days)) rd[d] = Math.round(v);
     fs.writeFileSync(listenFile(), JSON.stringify({ total: Math.round(listen.total * 10) / 10, day: listen.day, today: Math.round(listen.today * 10) / 10, days: rd, plays: listen.plays }), 'utf8');
@@ -1685,13 +1688,13 @@ ipcMain.handle('top:sync', () => { topOpen = false; layout(); openSyncWindow(); 
 function statsData() {
   const k = dayKey(); const days = {};
   for (const [d, v] of Object.entries(listen.days)) days[d] = Math.floor(v);
-  const plays = Object.values(listen.plays).sort((a, b) => b.c - a.c || b.at - a.at).slice(0, 1500).map((v) => ({ title: v.t, artist: v.a, c: v.c }));
+  const plays = Object.values(listen.plays).sort((a, b) => b.c - a.c || b.at - a.at).slice(0, 3000).map((v) => ({ title: v.t, artist: v.a, c: v.c }));
   return { lang: settings.language, today: k, total: Math.floor(listen.total), days, plays, aliases: readUserAliases() };
 }
 function openStatsWindow() {
   if (statsWin && !statsWin.isDestroyed()) { try { if (statsWin.isMinimized()) statsWin.restore(); statsWin.show(); statsWin.focus(); } catch (_) { /* 무시 */ } return; }
   statsWin = new BrowserWindow({
-    width: 560, height: 770, useContentSize: true, show: false, frame: false, resizable: false, minimizable: false, maximizable: false, fullscreenable: false,
+    width: 560, height: 790, useContentSize: true, show: false, frame: false, resizable: false, minimizable: false, maximizable: false, fullscreenable: false,
     center: true, backgroundColor: '#140607', title: 'YTM Lyrics Player', icon: path.join(__dirname, 'assets', 'icon.png'),
     parent: mainWin && !mainWin.isDestroyed() && mainWin.isVisible() && !mainWin.isMinimized() ? mainWin : undefined,
     webPreferences: { preload: path.join(__dirname, 'preload-stats.js'), contextIsolation: true, nodeIntegration: false, sandbox: true },
