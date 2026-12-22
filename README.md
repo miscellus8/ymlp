@@ -16,18 +16,17 @@
 
 싱크 가사를 지원하는 윈도우 PC용 유튜브 뮤직 플레이어
 
-### 업데이트 (1.4.0)
+### 업데이트 (1.4.1)
+- [청취 통계] 그래프의 시간을 '3.7시간' 대신 '3시간 42분'처럼 시간과 분으로 표시
+- [청취 통계] 그래프 기간에 주별(최근 12주), 월별(최근 12개월) 추가
+- [청취 통계] '많이 들은 곡'을 '곡 통계'로 변경: 상위 3곡만 보이던 목록을 스크롤해서 들은 곡을 모두 확인할 수 있음 (최대 3,000곡)
+- [청취 통계] 곡 목록의 스크롤바를 더 잘 보이게 변경하고, 목록이 갱신되어도 보던 위치를 유지
+
+#### 이전 업데이트 (1.4.0)
 - 곡마다 싱크 저장: 가사 탭에서 싱크를 맞추면 앞으로 그 곡에 맞게 자동으로 저장되고, 다시 들어도 자동으로 적용
 - [설정]-[싱크 기록] 추가: 저장된 싱크 목록을 확인하고, 선택해서 삭제할 수 있음
 - [설정]-[청취 시간]-[자세히] 추가: 누적 / 최근 30일 / 오늘 들은 시간을 확인할 수 있음 많이 들은 곡(재생 횟수)와 곡을 찾아볼 수 있음
 - [설정]-[종료]가 [시작/종료]로 변경: 윈도우 시작시 자동 실행, 미니 창으로 시작을 선택할 수 있음
-
-#### 이전 업데이트 (1.3.2)
-- 새 버전이 출시되면 '새로운 업데이트가 있습니다.' 창을 프로그램 실행 후 5초 뒤에 띄웁니다. [업데이트] 버튼을 누르면 GitHub 릴리즈의 파일을 받아 스스로 업데이트합니다.
-- 처음 로그인할 때 뜨는 '브라우저 창에서 로그인합니다.' 안내 창도 플레이어 스타일로 변경
-- 새 버전이 있는 동안에는 [정보] → [GitHub]가 계속 깜박임 (눌러도 멈추지 않고, 업데이트하면 사라짐)
-- 패치 설치 파일: `make-patch.bat`으로 바뀐 파일(`app.asar`)만 담은 작은 업데이트 파일(`YTM_Lyrics_Player_Patch_<버전>_electron-<Electron 버전>.exe`)을 만들 수 있음 (설정·로그인·청취 시간 기록 유지)
-- 앰비언트 모드에서 재생 화면 검색 시, 검색어 제안과 검색 결과가 표지 위에 겹쳐 보이지 않던 버그 수정
 
 ### 기능
 - 로그인: 프로그램 내 브라우저로 로그인하거나, 우측 상단 [브라우저로 로그인]으로 로그인
@@ -42,17 +41,16 @@
 - 가사 탭의 새로고침(↻)으로 싱크 가사를 다시 불러올 수 있음
 - 새 버전이 출시되면 프로그램을 켤 때마다 안내 창(업데이트 / 닫기)이 표시되고(로그인한 경우), [정보]-[GitHub]는 업데이트할 때까지 계속 깜박임 ([업데이트]를 누르면 자동으로 받아 설치)
 
-### 설치 (1.4.0)
+### 설치
 - 설치 파일(`YTM_Lyrics_Player_Setup.exe`)을 실행하면 설치 경로를 정해 설치합니다.
 - 삭제 프로그램(`Uninstall YTM Lyrics Player.exe`)이 함께 설치됩니다.
 - 설치 중 '바탕화면 바로가기', '시작 화면에 고정'을 선택할 수 있으며, 설치가 끝나면 바로 실행할 수 있습니다.
-- 이전 버전을 쓰고 있다면 작은 패치 파일(`YTM_Lyrics_Player_Patch_<버전>_electron-<Electron 버전>.exe`)로 바뀐 부분만 업데이트할 수도 있습니다. 설치된 폴더를 자동으로 찾으며, 직접 실행할 때는 먼저 프로그램을 종료하세요. (프로그램의 [업데이트] 버튼은 이 과정을 자동으로 합니다.) 프로그램 구성(Electron)이 바뀐 버전에서는 전체 설치 파일을 사용하세요.
 
-### 삭제 (1.4.0)
+### 삭제
 - Windows 설정 → 앱 → 설치된 앱 → YTM Lyrics Player → 제거
 - Windows 설정(또는 제어판)에서 삭제하면, 저장된 데이터(설정·청취 시간 기록 등)를 함께 삭제할지 선택할 수 있습니다.
 
-### 알려진 버그 (1.4.0)
+### 알려진 버그
 - 현재 확인된 버그: 없음
 
 ### 공개 제한사항
@@ -79,18 +77,17 @@
 
 A YouTube Music player for Windows PC with synced lyrics support
 
-### Updates (1.4.0)
+### Updates (1.4.1)
+- [Listening stats] The graph now shows time in hours and minutes, such as '3h 42m' instead of '3.7h'
+- [Listening stats] Added weekly (last 12 weeks) and monthly (last 12 months) ranges to the graph
+- [Listening stats] 'Most played' is now 'Song stats': the list used to show only the top 3 songs, and you can now scroll through every song you have played (up to 3,000)
+- [Listening stats] The song list's scrollbar is easier to see, and the list keeps its position when it refreshes
+
+#### Previous Updates (1.4.0)
 - Per-song sync memory: when you adjust the sync in the Lyrics tab, it is saved for that song from then on and applied automatically when you play it again
 - Added [Settings]-[Sync history]: view the saved syncs and delete the ones you select
 - Added [Settings]-[Listening time]-[Details]: see your Total / Last 30 days / Today listening time, and browse your most-played songs (play counts) and search for songs
 - [Settings]-[Exit] is now [Start / Exit]: choose to launch at Windows startup and to start in the mini window
-
-#### Previous updates (1.3.2)
-- When a new version is released, an 'A new update is available.' window is shown 5 seconds after the program starts. Click [Update] to download the file from the GitHub release and update the program by itself.
-- The 'Signing in with a browser window.' notice shown at the first sign-in now uses the player's style too
-- While a newer version exists, [Info] → [GitHub] keeps blinking (clicking it does not stop it; updating does)
-- Patch installer: `make-patch.bat` builds a small update file (`YTM_Lyrics_Player_Patch_<version>_electron-<runtime version>.exe`) that contains only the changed file (`app.asar`); settings, sign-in and listening time are kept
-- Fixed a bug where, in Ambient mode, search suggestions and search results were hard to see over the cover art when searching from the playback screen
 
 ### Features
 - Sign in: sign in with the in-app browser, or use [Sign in with browser] at the top right
@@ -105,17 +102,16 @@ A YouTube Music player for Windows PC with synced lyrics support
 - You can reload synced lyrics with the refresh button (↻) in the Lyrics tab
 - When a new version is released, an update window (Update / Close) is shown every time the app starts (if you are signed in), and [Info]-[GitHub] keeps blinking until you update ([Update] downloads and installs automatically)
 
-### Installation (1.4.0)
+### Installation
 - Run the installer (`YTM_Lyrics_Player_Setup.exe`) and choose an install location.
 - An uninstaller (`Uninstall YTM Lyrics Player.exe`) is installed along with the app.
 - During installation you can choose "Desktop shortcut" and "Pin to Start", and you can launch the app right after installation finishes.
-- If you already use an older version, you can update only the changed part with the small patch file (`YTM_Lyrics_Player_Patch_<version>_electron-<runtime version>.exe`). It finds the installed folder automatically; quit the app first when running it by hand. (The in-app [Update] button does all of this for you.) When the app's runtime (Electron) changes, use the full installer instead.
 
-### Uninstallation (1.4.0)
+### Uninstallation
 - Windows Settings → Apps → Installed apps → YTM Lyrics Player → Uninstall
 - When you uninstall from Windows Settings (or Control Panel), you can choose whether to delete saved data (settings, listening time records, etc.) as well.
 
-### Known bugs (1.4.0)
+### Known bugs
 - Currently known bugs: none
 
 ### Limitations
