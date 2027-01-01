@@ -38,6 +38,8 @@ function buildSubmenus() {
         { id: 'LRCLIB', label: 'LRCLIB' },
         { id: 'Kugou', label: 'Kugou' },
         { id: 'LyricFind', label: 'LyricFind' },
+        { sep: true },
+        { check: 'miniLyrics', label: tr('mini.lyrics') },
       ],
     },
   };

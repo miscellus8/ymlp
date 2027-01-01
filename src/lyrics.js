@@ -193,7 +193,10 @@ async function getLyrics({ title, artist, duration, reference }) {
     run('Kugou', () => kugouCandidates(t, a, duration), []),
   ]);
 
-  const scored = [...lr.synced, ...kg].map((c) => ({ c, ...scoreCandidate(c, ctx) })).sort((x, y) => y.score - x.score);
+  // 비교할 기준 가사가 없을 때: 가나가 있는 일본어 원문이 있으면 로마자 표기보다 우선
+  const kana = (c) => (c.synced.map((l) => l.text).join('').match(/[\u3041-\u3096\u30a1-\u30fa]/g) || []).length >= 20;
+  ctx.preferKana = !ctx.ref && !ctx.preferKorean && [...lr.synced, ...kg].some(kana);
+  const scored = [...lr.synced, ...kg].map((c) => { const r = scoreCandidate(c, ctx); if (ctx.preferKana && kana(c)) r.score += 2; return { c, ...r }; }).sort((x, y) => y.score - x.score);
   const durOk = (x, tol) => !ctx.duration || !x.c.duration || Math.abs(x.c.duration - ctx.duration) <= tol;
   const refKorean = ctx.ref && hangulRatio(reference) > 0.3;
 

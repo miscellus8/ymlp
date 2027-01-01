@@ -55,7 +55,7 @@ let watchdogTimer = null;
 let polling = false;
 
 // 설정 (settings.json에 저장되어 껐다 켜도 유지)
-const settings = { preferredSource: 'auto', closeBehavior: 'quit', miniEnabled: false, ambient: false, overlay: false, language: 'ko', autoStart: false, startMini: false, miniPos: null };
+const settings = { preferredSource: 'auto', closeBehavior: 'quit', miniEnabled: false, ambient: false, overlay: false, language: 'ko', autoStart: false, startMini: false, miniLyrics: true, miniPos: null };
 
 // 현재 곡/가사 상태
 let curKey = null;
@@ -99,6 +99,7 @@ function loadSettings() {
     if (LANG_IDS.includes(j.language)) settings.language = j.language;
     if (typeof j.autoStart === 'boolean') settings.autoStart = j.autoStart;
     if (typeof j.startMini === 'boolean') settings.startMini = j.startMini;
+    if (typeof j.miniLyrics === 'boolean') settings.miniLyrics = j.miniLyrics;
     if (j.miniPos && Number.isFinite(j.miniPos.x) && Number.isFinite(j.miniPos.y)) settings.miniPos = { x: Math.round(j.miniPos.x), y: Math.round(j.miniPos.y) };
   } catch (_) { /* 처음 실행이면 기본값 */ }
 }
@@ -865,10 +866,39 @@ function setupLoginUserAgent(ses, wc) {
 async function checkLogin() {
   try {
     const cookies = await session.fromPartition(PARTITION).cookies.get({ url: HOME_URL });
-    return cookies.some((c) => c.name === 'SAPISID' || c.name === '__Secure-3PAPISID');
+    // 로그인이 풀려도 일부 쿠키(__Secure-3PAPISID 등)는 남을 수 있으므로, 유튜브 로그인에 꼭 필요한 두 가지가 모두 있을 때만 로그인된 것으로 봄
+    // (잘못 '안 됨'으로 보더라도 구글 로그인이 살아 있으면 로그인 주소가 바로 유튜브 뮤직으로 돌려보내 주므로 문제없음)
+    return cookies.some((c) => c.name === 'LOGIN_INFO') && cookies.some((c) => c.name === 'SAPISID' || c.name === '__Secure-3PAPISID');
   } catch (_) {
     return false;
   }
+}
+
+// ---- 로그인이 풀렸을 때 ----
+// 유튜브 뮤직 화면이 실제로 로그인된 상태인지 확인하고, 풀려 있으면 로그인 화면으로 보냄.
+// 로그인 없이는 안내 페이지(youtube.com/musicpremium)로 넘어가 로그인할 방법이 없어지는 경우가 있음
+const isSignedOutPage = (url) => /^https:\/\/(www\.)?youtube\.com\/(musicpremium|premium)\b/.test(url || '');
+let signedOut = false;
+let loginTries = 0;
+async function clearAuthCookies() { // 남은 로그인 쿠키 조각을 지워 처음부터 로그인하게 함
+  const ses = session.fromPartition(PARTITION);
+  for (const c of await ses.cookies.get({})) {
+    if (!/(^|\.)(google\.[a-z.]+|youtube\.com)$/.test(c.domain || '')) continue;
+    try { await ses.cookies.remove('https://' + c.domain.replace(/^\./, '') + (c.path || '/'), c.name); } catch (_) { /* 무시 */ }
+  }
+}
+async function checkSignedOut(wc) {
+  if (loginBusy || wc.isDestroyed()) return;
+  const url = wc.getURL();
+  const premium = isSignedOutPage(url);
+  if (!premium && !url.startsWith(HOME_URL)) return; // 로그인 화면 등에서는 판단하지 않음
+  const state = await wc.executeJavaScript("(() => { try { return window.ytcfg ? window.ytcfg.get('LOGGED_IN') : null; } catch (_) { return null; } })()").catch(() => null);
+  const out = state === false || (premium && state !== true && !(await checkLogin())); // 로그인한 채로 프리미엄 안내를 연 경우는 그대로 둠
+  signedOut = out;
+  if (!out) { loginTries = 0; return; }
+  if (loginTries >= 2) return; // 자동으로는 두 번까지. 그 뒤에는 오른쪽 위 [브라우저로 로그인] 버튼을 씀
+  if (++loginTries === 2) await clearAuthCookies().catch(() => {});
+  if (!wc.isDestroyed()) Promise.resolve(wc.loadURL(LOGIN_URL, { userAgent: FIREFOX_UA })).catch(() => {});
 }
 
 // ---- 창 / 화면 구성 ----
@@ -941,8 +971,10 @@ function createMainWin(hidden) {
   wc.on('did-navigate-in-page', () => applyAmbient(false));
   setupLoadGuard(wc);
   const hint = () => {
-    if (topView && !topView.webContents.isDestroyed()) topView.webContents.send('top:loginHint', isGoogleSignIn(wc.getURL()));
+    if (topView && !topView.webContents.isDestroyed()) topView.webContents.send('top:loginHint', isGoogleSignIn(wc.getURL()) || signedOut);
   };
+  const verify = () => { checkSignedOut(wc).then(hint).catch(() => {}); };
+  wc.on('did-finish-load', verify);
   wc.on('did-navigate', hint);
   wc.on('did-navigate-in-page', hint);
   wc.on('did-stop-loading', hint);
@@ -1056,7 +1088,7 @@ function showMain() {
 
 // ---- 미니 플레이어 (설정의 종료시 '미니 창') ----
 const MINI_W = 420;
-const MINI_H = 170;
+const miniH = () => (settings.miniLyrics ? 222 : 170); // 가사 두 줄을 켜면 그만큼 높아짐
 // Ctrl+Shift+D: 진단 파일 저장. 유튜브 화면·설정 바·미니 창·메인 창 어디에서 눌러도 동작
 function attachDebugKey(wc) {
   if (!wc || !wc.on) return;
@@ -1067,7 +1099,7 @@ function attachDebugKey(wc) {
 }
 function createMini() {
   miniWin = new BrowserWindow({
-    width: MINI_W, height: MINI_H, show: false, frame: false, transparent: true, resizable: false, maximizable: false,
+    width: MINI_W, height: miniH(), show: false, frame: false, transparent: true, resizable: false, maximizable: false,
     minimizable: false, fullscreenable: false, skipTaskbar: true, alwaysOnTop: !!settings.overlay, hasShadow: true, backgroundColor: '#00000000',
     webPreferences: { preload: path.join(__dirname, 'preload-mini.js'), contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
@@ -1089,7 +1121,7 @@ function fixMiniBounds() {
   const apply = () => {
     if (!miniWin || miniWin.isDestroyed()) return;
     const b = miniWin.getBounds();
-    if (Math.abs(b.width - MINI_W) > 1 || Math.abs(b.height - MINI_H) > 1) miniWin.setBounds({ x: b.x, y: b.y, width: MINI_W, height: MINI_H });
+    if (Math.abs(b.width - MINI_W) > 1 || Math.abs(b.height - miniH()) > 1) miniWin.setBounds({ x: b.x, y: b.y, width: MINI_W, height: miniH() });
   };
   apply();
   clearTimeout(fixMiniTimer); fixMiniTimer = setTimeout(apply, 120); // 모니터 전환이 끝난 뒤 한 번 더
@@ -1104,7 +1136,7 @@ const BACK_BTN_FROM_TOP = 20; //  위쪽 끝에서 4+16
 function miniPos() {
   const hasScreen = screen && screen.getPrimaryDisplay;
   const pw = hasScreen ? screen.getPrimaryDisplay().workArea : { x: 0, y: 0, width: 1920, height: 1040 };
-  if (!mainGeom || !screen || !screen.getDisplayMatching) return { x: pw.x + pw.width - MINI_W - 12, y: pw.y + pw.height - MINI_H - 12 };
+  if (!mainGeom || !screen || !screen.getDisplayMatching) return { x: pw.x + pw.width - MINI_W - 12, y: pw.y + pw.height - miniH() - 12 };
   const b = mainGeom.b;
   const wa = screen.getDisplayMatching(b).workArea;
   const right = mainGeom.max ? wa.x + wa.width : mainGeom.c.x + mainGeom.c.width;
@@ -1112,7 +1144,7 @@ function miniPos() {
   let x = right - MIN_BTN_FROM_RIGHT - (MINI_W - BACK_BTN_FROM_RIGHT);
   let y = top + MIN_BTN_FROM_TOP - BACK_BTN_FROM_TOP;
   x = Math.max(wa.x, Math.min(x, wa.x + wa.width - MINI_W));
-  y = Math.max(wa.y, Math.min(y, wa.y + wa.height - MINI_H));
+  y = Math.max(wa.y, Math.min(y, wa.y + wa.height - miniH()));
   return { x, y };
 }
 function showMini(at) {
@@ -1123,14 +1155,32 @@ function showMini(at) {
   miniWin.show();
   if (lastState) pushMini(lastState);
 }
+// 기본 창과 미니 창은 둘 중 하나만: 윈도우가 복원 알림을 보내지 않아 둘 다 떠 있게 된 경우에도 미니 창을 닫음
+function keepOneWindow() {
+  if (mainWin && !mainWin.isDestroyed() && mainWin.isVisible() && !mainWin.isMinimized()) hideMini();
+}
 function hideMini() {
   if (miniWin && !miniWin.isDestroyed() && miniWin.isVisible()) miniWin.hide();
+}
+// 미니 창에 보일 가사: [지금 줄, 다음 줄]. 싱크 가사가 없는 곡이면 null
+const MINI_LEAD = 0.15; // 0.25초마다 보내므로 늦어 보이지 않게 조금 앞당김
+function miniLyrics(st) {
+  const p = st.key === curKey && !st.ad ? currentPayload() : null;
+  if (!p || p.loading) return ['', '']; // 불러오는 중이거나 광고
+  if (!p.synced || !p.synced.length) return null;
+  const vid = vidOf(curKey);
+  const sync = syncStore[curKey] || (vid.length >= 5 && Object.entries(syncStore).filter(([k]) => vidOf(k) === vid).map(([, v]) => v)[0]);
+  const t = (st.t || 0) - (sync ? sync.o : 0) + MINI_LEAD;
+  let i = -1;
+  while (i + 1 < p.synced.length && p.synced[i + 1].t <= t) i++;
+  const text = (l) => String((l && l.text) || '').trim();
+  return [text(p.synced[i]) || '♪', text(p.synced.slice(i + 1).find(text))];
 }
 function pushMini(st) {
   if (!miniWin || miniWin.isDestroyed() || !miniWin.isVisible()) return;
   miniWin.webContents.send('mini:state', {
     title: st.title || '', artist: st.artist || '', t: st.t || 0, d: st.d || 0, p: !!st.p, art: st.art || '', like: st.like || '',
-    lang: settings.language, shuf: st.shuf || '', rep: st.rep || '', vol: typeof st.vol === 'number' ? st.vol : null, muted: !!st.muted, pal: st.art ? paletteCache.get(st.art) || null : null,
+    lang: settings.language, shuf: st.shuf || '', rep: st.rep || '', vol: typeof st.vol === 'number' ? st.vol : null, muted: !!st.muted, lyr: settings.miniLyrics, lines: settings.miniLyrics ? miniLyrics(st) : null, pal: st.art ? paletteCache.get(st.art) || null : null,
   });
 }
 
@@ -1235,6 +1285,8 @@ function pushToPage() {
   return execYT(`window.__ytlSetData && window.__ytlSetData(${JSON.stringify(p)})`);
 }
 
+const vidOf = (key) => String(key || '').split('|')[0];
+
 function republish() {
   const p = currentPayload();
   if (!p) return;
@@ -1290,7 +1342,7 @@ function miniInfo() {
   try {
     if (!miniWin || miniWin.isDestroyed()) return null;
     const b = miniWin.getBounds(); const d = screen.getDisplayMatching(b);
-    return { bounds: b, expected: { width: MINI_W, height: MINI_H }, visible: miniWin.isVisible(), focused: miniWin.isFocused(), alwaysOnTop: miniWin.isAlwaysOnTop(), scaleFactor: d.scaleFactor, displays: screen.getAllDisplays().map((x) => ({ bounds: x.bounds, scaleFactor: x.scaleFactor })) };
+    return { bounds: b, expected: { width: MINI_W, height: miniH() }, visible: miniWin.isVisible(), focused: miniWin.isFocused(), alwaysOnTop: miniWin.isAlwaysOnTop(), scaleFactor: d.scaleFactor, displays: screen.getAllDisplays().map((x) => ({ bounds: x.bounds, scaleFactor: x.scaleFactor })) };
   } catch (e) { return { error: String(e && e.message || e) }; }
 }
 
@@ -1514,7 +1566,10 @@ async function fetchLyricsInner(key, duration, track, n, token, fresh) {
 }
 
 async function pollTick() {
-  const s = await execYT(TRACK_SCRIPT);
+  // 페이지가 응답하지 않아도 5초 뒤에는 다시 확인 (한 번 멈추면 곡 감지와 가사가 계속 멈춰 있게 되므로)
+  let timer;
+  const s = await Promise.race([execYT(TRACK_SCRIPT), new Promise((r) => { timer = setTimeout(() => r(null), 5000); })]);
+  clearTimeout(timer);
   countListen(s);
   if (s) { lastState = s; ensurePalette(s.art); pushMini(s); applyAmbient(false); }
   if (!s || !s.key || !s.title) return; // 재생 중인 곡 정보가 아직 없음
@@ -1584,6 +1639,7 @@ function startWatchdog() {
 
 function startPolling() {
   pollTimer = setInterval(async () => {
+    keepOneWindow();
     if (polling) return;
     polling = true;
     try { await pollTick(); } finally { polling = false; }
@@ -1641,6 +1697,7 @@ ipcMain.handle('top:set', (_e, patch) => {
     settings.startMini = patch.startMini;
     saveSettings();
   }
+  if (typeof patch.miniLyrics === 'boolean') { settings.miniLyrics = patch.miniLyrics; saveSettings(); fixMiniBounds(); if (lastState) pushMini(lastState); }
   if (typeof patch.overlay === 'boolean') {
     settings.overlay = patch.overlay;
     saveSettings();
@@ -1653,7 +1710,7 @@ ipcMain.handle('top:set', (_e, patch) => {
     execYT('window.__ytlLang = ' + JSON.stringify(settings.language) + '; window.__ytlLangChanged && window.__ytlLangChanged();');
     if (miniWin && !miniWin.isDestroyed()) {
       if (lastState) pushMini(lastState);
-      else if (miniWin.isVisible()) miniWin.webContents.send('mini:state', { title: '', artist: '', t: 0, d: 0, p: false, art: '', like: '', lang: settings.language, shuf: '', rep: '', vol: null, muted: false, pal: null });
+      else if (miniWin.isVisible()) miniWin.webContents.send('mini:state', { title: '', artist: '', t: 0, d: 0, p: false, art: '', like: '', lang: settings.language, shuf: '', rep: '', vol: null, muted: false, pal: null, lyr: settings.miniLyrics });
     }
   }
   if (typeof patch.ambient === 'boolean') {

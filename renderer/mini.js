@@ -71,6 +71,12 @@ function render(s) {
   $('cur').textContent = fmt(s.t);
   $('dur').textContent = fmt(s.d);
   $('fill').style.width = (dur > 0 ? Math.min(100, Math.max(0, (Number(s.t) / dur) * 100)) : 0) + '%';
+  $('lyr').classList.toggle('show', !!s.lyr);
+  if (s.lyr) {
+    const [cur, next] = s.lines || [s.title ? '' : ' ', s.title ? tr('mini.noLyrics') : ''];
+    if ($('lyrCur').textContent !== cur) $('lyrCur').textContent = cur;
+    if ($('lyrNext').textContent !== next) $('lyrNext').textContent = next;
+  }
   $('playPath').setAttribute('d', s.p ? PLAY : PAUSE); // 정지 중이면 재생 아이콘, 재생 중이면 일시정지 아이콘
   $('like').classList.toggle('on', s.like === 'LIKE');
   $('dislike').classList.toggle('on', s.like === 'DISLIKE');
@@ -166,5 +172,15 @@ $('bar').addEventListener('click', (e) => {
   if (!(r.width > 0)) return;
   send('seek', Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)) * dur);
 });
+
+// 스페이스바: 재생/일시정지. 버튼이 포커스를 가지면 스페이스바가 그 버튼을 누르게 되므로, 버튼은 포커스를 갖지 않게 함
+for (const b of document.querySelectorAll('button')) { b.tabIndex = -1; b.addEventListener('mousedown', (e) => e.preventDefault()); }
+for (const ev of ['keydown', 'keyup']) {
+  document.addEventListener(ev, (e) => {
+    if (e.code !== 'Space') return;
+    e.preventDefault();
+    if (ev === 'keydown' && !e.repeat) send('playpause');
+  }, true);
+}
 
 window.miniApi.onState(render);
