@@ -16,17 +16,21 @@
 
 싱크 가사를 지원하는 윈도우 PC용 유튜브 뮤직 플레이어
 
-### 업데이트 (1.4.1)
+### 업데이트 (1.4.2)
+- [미니 창] 지금 가사와 다음 가사를 두 줄로 표시 ([설정]-[가사]-[미니 창에 가사 표시])
+- [미니 창] 스페이스바로 재생 / 일시정지
+- [가사] 일본어 곡에서 로마자 표기보다 일본어 원문 가사를 우선 표시
+- [버그 수정] 로그인이 풀렸을 때 로그인 화면이 나오지 않던 문제 수정
+- [버그 수정] 기본 창과 미니 창이 동시에 떠 있을 수 있던 문제 수정
+- [버그 수정] 앰비언트 모드에서 재생 중인 재생목록의 아이콘이 검은색으로 보이던 문제 수정
+- [버그 수정] 유튜브 뮤직 화면이 응답하지 않으면 가사와 청취 시간 집계가 멈출 수 있던 문제 수정
+
+#### 업데이트 (1.4.1)
 - [청취 통계] 그래프의 시간을 '3.7시간' 대신 '3시간 42분'처럼 시간과 분으로 표시
 - [청취 통계] 그래프 기간에 주별(최근 12주), 월별(최근 12개월) 추가
 - [청취 통계] '많이 들은 곡'을 '곡 통계'로 변경: 상위 3곡만 보이던 목록을 스크롤해서 들은 곡을 모두 확인할 수 있음 (최대 3,000곡)
 - [청취 통계] 곡 목록의 스크롤바를 더 잘 보이게 변경하고, 목록이 갱신되어도 보던 위치를 유지
 
-#### 이전 업데이트 (1.4.0)
-- 곡마다 싱크 저장: 가사 탭에서 싱크를 맞추면 앞으로 그 곡에 맞게 자동으로 저장되고, 다시 들어도 자동으로 적용
-- [설정]-[싱크 기록] 추가: 저장된 싱크 목록을 확인하고, 선택해서 삭제할 수 있음
-- [설정]-[청취 시간]-[자세히] 추가: 누적 / 최근 30일 / 오늘 들은 시간을 확인할 수 있음 많이 들은 곡(재생 횟수)와 곡을 찾아볼 수 있음
-- [설정]-[종료]가 [시작/종료]로 변경: 윈도우 시작시 자동 실행, 미니 창으로 시작을 선택할 수 있음
 
 ### 기능
 - 로그인: 프로그램 내 브라우저로 로그인하거나, 우측 상단 [브라우저로 로그인]으로 로그인
@@ -77,17 +81,20 @@
 
 A YouTube Music player for Windows PC with synced lyrics support
 
-### Updates (1.4.1)
+### Updates (1.4.2)
+- [Mini window] Shows the current line and the next line ([Settings]-[Lyrics]-[Show lyrics in the mini window])
+- [Mini window] Press the space bar to play / pause
+- [Lyrics] For Japanese songs, the original Japanese lyrics are now preferred over romanized ones
+- [Bug fix] Fixed the sign-in screen not appearing after being signed out
+- [Bug fix] Fixed the main window and the mini window sometimes staying open at the same time
+- [Bug fix] Fixed the icon of the playing playlist appearing black in ambient mode
+- [Bug fix] Fixed lyrics and listening-time counting sometimes stopping when the YouTube Music page did not respond
+
+#### Updates (1.4.1)
 - [Listening stats] The graph now shows time in hours and minutes, such as '3h 42m' instead of '3.7h'
 - [Listening stats] Added weekly (last 12 weeks) and monthly (last 12 months) ranges to the graph
 - [Listening stats] 'Most played' is now 'Song stats': the list used to show only the top 3 songs, and you can now scroll through every song you have played (up to 3,000)
 - [Listening stats] The song list's scrollbar is easier to see, and the list keeps its position when it refreshes
-
-#### Previous Updates (1.4.0)
-- Per-song sync memory: when you adjust the sync in the Lyrics tab, it is saved for that song from then on and applied automatically when you play it again
-- Added [Settings]-[Sync history]: view the saved syncs and delete the ones you select
-- Added [Settings]-[Listening time]-[Details]: see your Total / Last 30 days / Today listening time, and browse your most-played songs (play counts) and search for songs
-- [Settings]-[Exit] is now [Start / Exit]: choose to launch at Windows startup and to start in the mini window
 
 ### Features
 - Sign in: sign in with the in-app browser, or use [Sign in with browser] at the top right
